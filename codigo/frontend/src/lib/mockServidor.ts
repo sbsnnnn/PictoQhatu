@@ -2,68 +2,26 @@
 // Sirve para trabajar la interfaz sin backend. Con &final=solucion termina con victory=false.
 // Respeta el modo elegido (Yo pido / Yo cocino). El plato es el de &plato= (sandwich, ensalada_frutas,
 // arroz_con_pollo, ensalada, desayuno); sin &plato= es el sándwich. Se pide, se junta y se cocina ese mismo plato.
+import catalogo from '../../../../datos/catalogo/pictos.json'
+import { PLATOS, type Paso } from './recetas'
 import { nuevoId } from './id'
 import type { Conexion } from './socket'
 import type { Fase, Hint, MensajeCliente, MensajeServidor, Option, Picto, Seat } from './protocol'
 
 const picto = (id: string, label: string): Picto => ({ id, label, img: `/pictos/${id.toLowerCase()}.png` })
 
-// Copiados de datos/catalogo/pictos.json
-const P = {
-  pan: picto('pan', 'PAN'),
-  pollo: picto('pollo', 'POLLO'),
-  lechuga: picto('lechuga', 'LECHUGA'),
-  tomate: picto('tomate', 'TOMATE'),
-  manzana: picto('manzana', 'MANZANA'),
-  platano: picto('platano', 'PLÁTANO'),
-  naranja: picto('naranja', 'NARANJA'),
-  queso: picto('queso', 'QUESO'),
-  zanahoria: picto('zanahoria', 'ZANAHORIA'),
-  palta: picto('palta', 'PALTA'),
-  huevo: picto('huevo', 'HUEVO'),
-  leche: picto('leche', 'LECHE'),
-  arroz: picto('arroz', 'ARROZ'),
-  QUIERO: picto('QUIERO', 'QUIERO'),
-  PONER: picto('PONER', 'PONER'),
-  CORTAR: picto('CORTAR', 'CORTAR'),
-  MEZCLAR: picto('MEZCLAR', 'MEZCLAR'),
-  PREPARAR: picto('PREPARAR', 'PREPARAR'),
-  SI: picto('SI', 'SÍ'),
-  NO: picto('NO', 'NO'),
-  sandwich: picto('sandwich', 'SÁNDWICH'),
-  ensalada_frutas: picto('ensalada_frutas', 'ENSALADA DE FRUTAS'),
-  arroz_con_pollo: picto('arroz_con_pollo', 'ARROZ CON POLLO'),
-  ensalada: picto('ensalada', 'ENSALADA'),
-  desayuno: picto('desayuno', 'DESAYUNO'),
-}
-type IdPicto = keyof typeof P
-
-// Copiadas de datos/escenarios/platos.json
-type Accion = 'PONER' | 'CORTAR' | 'MEZCLAR'
-const RECETAS: Record<string, [Accion, IdPicto | null][]> = {
-  sandwich: [['CORTAR', 'pan'], ['CORTAR', 'pollo'], ['PONER', 'lechuga'], ['CORTAR', 'tomate']],
-  ensalada_frutas: [['CORTAR', 'manzana'], ['CORTAR', 'platano'], ['CORTAR', 'naranja'], ['MEZCLAR', null]],
-  arroz_con_pollo: [['PONER', 'arroz'], ['PONER', 'pollo'], ['CORTAR', 'zanahoria'], ['MEZCLAR', null]],
-  ensalada: [['CORTAR', 'lechuga'], ['CORTAR', 'tomate'], ['CORTAR', 'zanahoria'], ['CORTAR', 'palta']],
-  desayuno: [['CORTAR', 'pan'], ['CORTAR', 'queso'], ['PONER', 'huevo'], ['PONER', 'leche']],
-}
-const POOL: IdPicto[] = ['pan', 'pollo', 'lechuga', 'tomate', 'zanahoria', 'palta', 'manzana', 'platano', 'naranja', 'huevo', 'leche', 'queso', 'arroz']
+const P: Record<string, Picto> = Object.fromEntries(
+  Object.entries({ ...catalogo.ingredientes, ...catalogo.platos, ...catalogo.acciones, ...catalogo.control })
+    .map(([id, p]) => [id, picto(id, p.etiqueta)]),
+)
+const POOL = Object.keys(catalogo.ingredientes)
 const HUECO: Picto = { id: '?', label: '?', img: '' }
 
 const ingr = (p: Picto): Option => ({ id: p.id, label: p.label, pictos: [p] })
 /** Tarjeta de paso de la fase 3: PONER PAN, CORTAR MANZANA o MEZCLAR. */
-const paso = ([accion, ing]: [Accion, IdPicto | null]): Option =>
+const paso = ([accion, ing]: Paso): Option =>
   ing ? { id: `${accion}:${ing}`, label: `${accion} ${P[ing].label}`, pictos: [P[accion], P[ing]] } : { id: accion, label: accion, pictos: [P[accion]] }
-// Copiados de datos/catalogo/pictos.json: color y categoría de cada ingrediente (para la pista a5)
-const ATRIB: Record<string, { color: string; categoria: string }> = {
-  pan: { color: 'marrón', categoria: 'cereal' }, pollo: { color: 'marrón', categoria: 'proteína' },
-  lechuga: { color: 'verde', categoria: 'verdura' }, tomate: { color: 'rojo', categoria: 'verdura' },
-  zanahoria: { color: 'naranja', categoria: 'verdura' }, palta: { color: 'verde', categoria: 'fruta' },
-  manzana: { color: 'rojo', categoria: 'fruta' }, platano: { color: 'amarillo', categoria: 'fruta' },
-  naranja: { color: 'naranja', categoria: 'fruta' }, huevo: { color: 'blanco', categoria: 'proteína' },
-  leche: { color: 'blanco', categoria: 'lácteo' }, queso: { color: 'amarillo', categoria: 'lácteo' },
-  arroz: { color: 'blanco', categoria: 'cereal' },
-}
+const ATRIB: Record<string, { color: string; categoria: string }> = catalogo.ingredientes
 const ingDe = (id: string) => id.split(':').pop() ?? id
 /** Pista a5: la categoría si ninguna otra carta la comparte; si no, el color; si ninguno distingue, null. */
 function atributo(target: string, options: Option[]): Hint['attribute'] {
@@ -104,11 +62,11 @@ export function crearMock(alRecibir: (m: MensajeServidor) => void): Conexion {
   const params = new URLSearchParams(location.search)
   const finalConSolucion = params.get('final') === 'solucion'
   const pedido = params.get('plato') ?? ''
-  const plato = RECETAS[pedido] ? pedido : 'sandwich'
-  const pasos = RECETAS[plato]
-  const platoPicto = P[plato as IdPicto]
+  const plato = Object.hasOwn(PLATOS, pedido) ? pedido : 'sandwich'
+  const { nombre, pasos } = PLATOS[plato]
+  const platoPicto = P[plato] ?? picto(plato, nombre.toLocaleUpperCase('es'))
   // Ingredientes en el orden en que los usa la receta (como orden_ingredientes en el backend)
-  const ingredientes = pasos.map(([, i]) => i).filter((i): i is IdPicto => i !== null)
+  const ingredientes = [...new Set(pasos.flatMap(([, ing]) => ing ? [ing] : []))]
   const ajenos = POOL.filter((x) => !ingredientes.includes(x))
   let modo = 'A'
   let timers: ReturnType<typeof setTimeout>[] = []
@@ -117,7 +75,7 @@ export function crearMock(alRecibir: (m: MensajeServidor) => void): Conexion {
   let seat: Seat = 'cliente'
   let tramo: 'pedir' | 'preparar' | 'cocinar' = 'pedir'
   let fase: Fase = 1
-  let elegidos: IdPicto[] = []
+  let elegidos: string[] = []
   let k = 0
   let fase3Hechos = 0
   let actual: Ronda | null = null
@@ -188,7 +146,7 @@ export function crearMock(alRecibir: (m: MensajeServidor) => void): Conexion {
   /** Tras un acierto: avanza el estado y manda lo que sigue. */
   const avanzar = (id: string) => {
     if (fase === 1) {
-      elegidos.push(id as IdPicto)
+      elegidos.push(id as string)
       if (elegidos.length < ingredientes.length) return enviarRonda(tramo === 'pedir' ? rondaPedir() : rondaJuntar())
       if (tramo === 'pedir') {
         actual = null

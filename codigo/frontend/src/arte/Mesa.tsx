@@ -3,7 +3,7 @@
 // Es solo dibujo: lo que está en la mesa lo decide el servidor (el front nunca calcula aciertos).
 import { motion } from 'motion/react'
 import { useRef } from 'react'
-import { ESCENAS_COCINA, MESA_PEDIDO, type EscenaCocina } from './cocina/escenas'
+import { ESCENAS_COCINA, ESCENA_GENERICA, MESA_PEDIDO, type EscenaCocina } from './cocina/escenas'
 import { LINEA } from './ingredientes'
 
 export interface Pieza {
@@ -12,7 +12,8 @@ export interface Pieza {
 }
 
 /** Fase 1 (sin plato): la mesa del pedido. Con plato: la escena de ese plato. */
-const escenaDe = (plato: string | null): EscenaCocina | null => (plato ? (ESCENAS_COCINA[plato] ?? null) : MESA_PEDIDO)
+const escenaDe = (plato: string | null): EscenaCocina =>
+  plato ? (Object.hasOwn(ESCENAS_COCINA, plato) ? ESCENAS_COCINA[plato] : ESCENA_GENERICA) : MESA_PEDIDO
 
 /** Adónde vuela la última pieza aceptada, en unidades de la mesa (220 × 170). */
 export function destinoVuelo(plato: string | null, piezas: Pieza[]) {

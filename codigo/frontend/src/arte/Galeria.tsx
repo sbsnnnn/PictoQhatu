@@ -8,7 +8,7 @@ import { Personaje } from './Personaje'
 const INGREDIENTES = ['pan', 'pollo', 'lechuga', 'tomate', 'zanahoria', 'palta', 'manzana', 'platano', 'naranja', 'huevo', 'leche', 'queso', 'arroz']
 const CORTES = ['manzana', 'platano', 'naranja', 'lechuga', 'tomate', 'zanahoria', 'palta', 'pan', 'pollo', 'queso']
 const ACCIONES = ['QUIERO', 'PONER', 'CORTAR', 'MEZCLAR', 'PREPARAR', 'SI', 'NO', 'AYUDA']
-const PLATOS = ['ensalada_frutas', 'arroz_con_pollo', 'sandwich', 'ensalada', 'desayuno']
+const PLATOS = Object.keys(RECETAS)
 
 const COMPLETOS = RECETAS
 

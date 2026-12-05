@@ -2,9 +2,12 @@
 // el cuchillo corta y los trozos saltan al cuenco, el pan se rebana y el sándwich se arma capa por capa,
 // el arroz se sirve desde su tazón, la cuchara mezcla y todo lo de adentro se mueve.
 // Solo es dibujo: lo que está en la mesa lo decide el servidor.
+import catalogo from '../../../../../datos/catalogo/pictos.json'
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
+import { PLATOS } from '../../lib/recetas'
 import { LINEA } from '../ingredientes'
+import { URL_NOTO } from '../noto'
 import type { Pieza } from '../Mesa'
 import { ESCENAS } from '../platos'
 import { Aparece, arco, CucharaNoto, ManoPalmaNoto, ManoPinzaNoto, ms, Mueve, Noto, Picar, Sombra, tiempoGolpe, Tiras, useEtapa, useNuevas } from './base'
@@ -1026,18 +1029,38 @@ export const MESA_PEDIDO: EscenaCocina = {
   duracion: () => 700,
 }
 
-/** Los pasos de cada plato (copiados de datos/escenarios/platos.json): portadas y galería. */
-export const RECETAS: Record<string, Pieza[]> = {
-  ensalada_frutas: [
-    { ing: 'manzana', accion: 'CORTAR' }, { ing: 'platano', accion: 'CORTAR' }, { ing: 'naranja', accion: 'CORTAR' }, { ing: null, accion: 'MEZCLAR' },
-  ],
-  arroz_con_pollo: [
-    { ing: 'arroz', accion: 'PONER' }, { ing: 'pollo', accion: 'PONER' }, { ing: 'zanahoria', accion: 'CORTAR' }, { ing: null, accion: 'MEZCLAR' },
-  ],
-  sandwich: [{ ing: 'pan', accion: 'CORTAR' }, { ing: 'pollo', accion: 'CORTAR' }, { ing: 'lechuga', accion: 'PONER' }, { ing: 'tomate', accion: 'CORTAR' }],
-  ensalada: [{ ing: 'lechuga', accion: 'CORTAR' }, { ing: 'tomate', accion: 'CORTAR' }, { ing: 'zanahoria', accion: 'CORTAR' }, { ing: 'palta', accion: 'CORTAR' }],
-  desayuno: [{ ing: 'pan', accion: 'CORTAR' }, { ing: 'queso', accion: 'CORTAR' }, { ing: 'huevo', accion: 'PONER' }, { ing: 'leche', accion: 'PONER' }],
+const iconos: Record<string, { img: string }> = catalogo.ingredientes
+const posicionGenerica = (i: number, n: number) => ({
+  x: 110 + (i - (n - 1) / 2) * Math.min(39, 148 / n),
+  y: 105,
+  size: Math.min(38, 160 / n),
+})
+
+export const ESCENA_GENERICA: EscenaCocina = {
+  Dibujo: ({ piezas }) => {
+    const ingredientes = piezas.flatMap((p) => p.ing ? [p.ing] : [])
+    return (
+      <g>
+        <ellipse cx={110} cy={110} rx={96} ry={31} fill="#fff" {...sw} />
+        <ellipse cx={110} cy={109} rx={81} ry={22} fill="var(--c-fondo2)" />
+        {ingredientes.map((ing, i) => (
+          <Noto key={i} href={URL_NOTO[ing] ?? iconos[ing]?.img} {...posicionGenerica(i, ingredientes.length)} />
+        ))}
+      </g>
+    )
+  },
+  destino: (piezas) => {
+    if (!piezas.at(-1)?.ing) return null
+    const n = piezas.filter((p) => p.ing).length
+    return posicionGenerica(n - 1, n)
+  },
+  duracion: () => 0,
 }
+
+/** Pasos del catálogo para las portadas y la galería. */
+export const RECETAS: Record<string, Pieza[]> = Object.fromEntries(
+  Object.entries(PLATOS).map(([id, plato]) => [id, plato.pasos.map(([accion, ing]) => ({ accion, ing }))]),
+)
 
 export const ESCENAS_COCINA: Record<string, EscenaCocina> = {
   ensalada_frutas: FRUTAS,
