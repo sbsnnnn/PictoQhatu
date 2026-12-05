@@ -26,13 +26,14 @@ class RoomManager:
         # shortcut: salas sin expiración, limpiar en el Hito 3
         self.salas: dict[str, Sala] = {}
 
-    def join(self, sala_id: str, token: str | None):
+    def join(self, sala_id: str, token: str | None, modo: str = "A"):
         """Devuelve (sala, mensajes). Token válido = reconexión: reenvía lo último pendiente."""
         sala = self.salas.get(sala_id)
         if sala is None:
-            sala = Sala(GameSession(self.agente, random.Random()), str(uuid.uuid4()))
+            sala = Sala(GameSession(self.agente, random.Random(), modo), str(uuid.uuid4()))
             self.salas[sala_id] = sala
-            return sala, [Joined(seat=sala.sesion.seat, seat_token=sala.token)] + sala.sesion.start_round()
+            pedido = [sala.sesion.swap] if sala.sesion.swap else []   # modo B solo: la clienta pide primero
+            return sala, [Joined(seat=sala.sesion.seat, seat_token=sala.token), *pedido, *sala.sesion.start_round()]
         if token != sala.token:
             raise SalaOcupada
         pedido = [sala.sesion.swap] if sala.sesion.swap else []       # en el Modo B, qué pidió la IA

@@ -52,7 +52,7 @@ async def ws_sala(ws: WebSocket, sala_id: str):
                     respuesta = [Error(message="Ya estás en la sala")]
                 else:
                     try:
-                        sala, respuesta = rooms.join(sala_id, msg.seat_token)
+                        sala, respuesta = rooms.join(sala_id, msg.seat_token, msg.modo)
                     except SalaOcupada:
                         await _enviar(ws, [Error(message="La sala ya tiene un jugador")])
                         await ws.close(code=CIERRE_SALA_OCUPADA)
