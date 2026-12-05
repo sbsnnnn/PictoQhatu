@@ -3,12 +3,14 @@
 
 /* Pantallas bajas (móvil de 640 px de alto): todo se compacta un escalón */
 @custom-variant bajo (@media (max-height: 700px));
+/* Pantalla apaisada (tablet o computador horizontal, móvil acostado): tres columnas */
+@custom-variant ancho (@media (min-aspect-ratio: 5/4) and (min-width: 640px));
 
 @layer base {
   html {
     font-family: var(--font-texto);
-    color: var(--color-tinta);
-    background: var(--color-crema);
+    color: var(--color-texto);
+    background: var(--color-fondo);
     -webkit-tap-highlight-color: transparent;
   }
   body {
@@ -26,13 +28,72 @@
   }
   /* Foco visible grueso: doble anillo para que se vea sobre cualquier fondo */
   :focus-visible {
-    outline: 4px solid var(--color-tinta);
+    outline: 4px solid var(--color-texto);
     outline-offset: 3px;
-    box-shadow: 0 0 0 9px var(--color-maiz);
+    box-shadow: 0 0 0 9px var(--color-acento);
   }
 }
 
-/* Patrón textil andino sutil (rombos), solo para fondos decorativos; nunca detrás de pictogramas (§8) */
-@utility textil {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' fill='none' stroke='white' stroke-opacity='.2' stroke-width='2'%3E%3Cpath d='M18 4l14 14-14 14L4 18z'/%3E%3Cpath d='M18 13l5 5-5 5-5-5z'/%3E%3C/svg%3E");
+/* Fondo de cocina: manchas suaves y un mantel de cuadros muy tenue. Nunca detrás de pictogramas. */
+@utility fondo-cocina {
+  background-color: var(--color-fondo);
+  background-image:
+    radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--color-primario) 10%, transparent) 0 14rem, transparent 14.1rem),
+    radial-gradient(circle at 90% 82%, color-mix(in srgb, var(--color-acento) 16%, transparent) 0 12rem, transparent 12.1rem);
+}
+
+@utility mantel {
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primario) 7%, transparent) 50%, transparent 50%),
+    linear-gradient(color-mix(in srgb, var(--color-primario) 7%, transparent) 50%, transparent 50%);
+  background-size: 48px 48px;
+}
+
+/* ---- Animaciones de los personajes ---- */
+@keyframes parpadear {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes hablar {
+  0%, 100% { transform: scale(1, 0.45); }
+  50% { transform: scale(1, 1.1); }
+}
+@keyframes saltito {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-8px); }
+}
+@keyframes flotar {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) + 4deg)); }
+}
+@keyframes caer {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0), 112vh, 0) rotate(var(--giro, 540deg)); opacity: 1; }
+}
+@keyframes latir {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+@keyframes brillo {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-acento) 0%, transparent), 0 7px 0 0 rgb(31 42 51 / 0.16); }
+  50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-acento) 55%, transparent), 0 7px 0 0 rgb(31 42 51 / 0.16); }
+}
+@keyframes sacudir {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px); }
+  60% { transform: translateX(6px); }
+  85% { transform: translateX(-3px); }
+}
+
+.ojos { transform-box: fill-box; transform-origin: center; animation: parpadear 4.2s infinite; }
+.boca-habla { transform-box: fill-box; transform-origin: center; animation: hablar 0.42s infinite ease-in-out; }
+.personaje-feliz { animation: saltito 0.7s ease-in-out 2; }
+.flota { animation: flotar var(--t, 6s) ease-in-out infinite; }
+.late { animation: latir 1.6s ease-in-out infinite; }
+.brilla { animation: brillo 1s ease-in-out infinite; }
+.sacude { animation: sacudir 0.45s ease-in-out; }
+
+/* Quien prefiere menos movimiento solo ve cambios de color y de opacidad */
+@media (prefers-reduced-motion: reduce) {
+  .ojos, .boca-habla, .personaje-feliz, .flota, .late, .brilla, .sacude { animation: none !important; }
 }
