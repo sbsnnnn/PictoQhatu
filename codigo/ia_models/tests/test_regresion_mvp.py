@@ -11,6 +11,7 @@ import pytest
 
 from ia_models.agent.q_learning import AgenteQ, entrenar, jugar_partida
 from ia_models.agent.regla_fija import AgenteReglaFija
+from ia_models.env import catalogo, entorno
 from ia_models.env.entorno import EntornoPictoCocina
 from ia_models.env.jugador_simulado import JugadorSimulado
 from ia_models.experimentos.experimento_a import evaluar
@@ -19,10 +20,26 @@ from ia_models.tests.referencia.calculo import calcular
 REF = Path(__file__).parent / "referencia"
 
 
+# Recetas del Hito 1. Desde la versión de animaciones v4 el juego usa recetas con sentido
+# (CORTAR PAN en el sándwich, CORTAR PALTA en la ensalada...), pero esta prueba compara con el MVP
+# original, así que corre con sus recetas y sus distractoras (la acción más común del plato).
+PASOS_HITO1 = {
+    "ensalada_frutas": [("CORTAR", "manzana"), ("CORTAR", "platano"), ("CORTAR", "naranja"), ("MEZCLAR", None)],
+    "arroz_con_pollo": [("PONER", "arroz"), ("PONER", "pollo"), ("PONER", "zanahoria"), ("MEZCLAR", None)],
+    "sandwich": [("PONER", "pan"), ("PONER", "pollo"), ("PONER", "lechuga"), ("PONER", "tomate")],
+    "ensalada": [("CORTAR", "lechuga"), ("CORTAR", "tomate"), ("CORTAR", "zanahoria"), ("PONER", "palta")],
+    "desayuno": [("PONER", "pan"), ("PONER", "queso"), ("PONER", "huevo"), ("PONER", "leche")],
+}
+
+
 @pytest.fixture(scope="module")
 def port():
-    return calcular(EntornoPictoCocina, JugadorSimulado, AgenteQ, AgenteReglaFija,
-                    jugar_partida, entrenar, evaluar)
+    with pytest.MonkeyPatch.context() as mp:
+        for clave, pasos in PASOS_HITO1.items():
+            mp.setitem(catalogo.PLATOS[clave], "pasos", pasos)
+        mp.setattr(entorno, "ACCION_NATURAL", {})
+        return calcular(EntornoPictoCocina, JugadorSimulado, AgenteQ, AgenteReglaFija,
+                        jugar_partida, entrenar, evaluar)
 
 
 def _json(nombre):

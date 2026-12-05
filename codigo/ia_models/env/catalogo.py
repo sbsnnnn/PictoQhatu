@@ -34,6 +34,10 @@ INGREDIENTES = {x: (p["categoria"], p["color"]) for x, p in _PICTOS["ingrediente
 # Nombre que se muestra en pantalla (y que diría la síntesis de voz)
 ETIQUETAS = {x: p["etiqueta"] for x, p in _PICTOS["ingredientes"].items()}
 
+# Acción con sentido para cada ingrediente (CORTAR el pan, PONER la leche): se usa para las tarjetas
+# distractoras de la Fase 3, para que nunca aparezca una tarjeta sin sentido como CORTAR LECHE.
+ACCION_NATURAL = {x: p.get("accion") for x, p in _PICTOS["ingredientes"].items()}
+
 # ------------------------------------------------------------------
 # 2. Acciones y control (pictogramas que no son ingredientes)
 # ------------------------------------------------------------------
