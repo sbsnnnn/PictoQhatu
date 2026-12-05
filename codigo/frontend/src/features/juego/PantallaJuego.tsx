@@ -456,4 +456,3 @@ function Confirmacion({ platoId, onRespuesta }: { platoId: string; onRespuesta: 
     </div>
   )
 }
-

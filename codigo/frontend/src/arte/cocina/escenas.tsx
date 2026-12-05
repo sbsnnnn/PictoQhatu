@@ -1086,4 +1086,3 @@ export const TROZOS_GALERIA: [string, ReactNode][] = [
   ['queso', T.LaminaQueso],
   ['huevo frito', T.HuevoFrito],
 ]
-

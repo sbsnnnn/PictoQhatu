@@ -207,7 +207,7 @@ Las recetas vienen del catálogo. La fase de juntar usa la representación de es
 - [ ] Modo cooperativo, pruebas con Kallpa y publicación de los cambios en Render.
 
 ## 13. Git: ramas, commits y pull requests
- 
+
 ### Ramas
 - `main`: siempre estable y demostrable. Solo recibe merges desde `develop` al cerrar un hito, y se etiqueta (`hito-2`, `hito-3`).
 - `develop`: integración. Todo el trabajo entra aquí por pull request.
