@@ -23,6 +23,7 @@ import random
 from ia_models.agent.astar import astar_plan, astar_siguiente_paso, pasos_validos
 from ia_models.agent.id3 import mejor_atributo, ordenar_por_ganancia, platos_compatibles
 from ia_models.env.catalogo import (
+    ACCION_NATURAL,
     ETIQUETAS,
     FRASE_CATEGORIA,
     INGREDIENTES,
@@ -65,6 +66,14 @@ def indice_estado(s):
     return ((((f - 1) * 3 + e) * 3 + h) * 2 + VELOCIDADES.index(t)) * 3 + TIPOS_ERROR.index(u)
 
 
+def orden_ingredientes(plato):
+    """Devuelve los ingredientes en el orden de la receta según A*."""
+    pasos = PLATOS[plato]["pasos"]
+    orden = [pasos[i][1] for i in astar_plan(plato) if pasos[i][1] is not None]
+    orden += [x for x in PLATOS[plato]["ingredientes"] if x not in orden]
+    return list(dict.fromkeys(orden))
+
+
 def acciones_permitidas(s):
     """En la Fase 3 el agente solo interviene después de un error."""
     f, e = s[0], s[1]
@@ -79,6 +88,15 @@ class EntornoPictoCocina:
         self.rng = rng if rng is not None else random.Random()
         self.reiniciar()
 
+    @classmethod
+    def para_plato(cls, rng, plato, fase):
+        """Entorno con el plato ya decidido (lo pidió la clienta o el jugador lo confirmó).
+        fase=1: primero se juntan sus ingredientes; fase=2: se empieza por la preparación guiada."""
+        env = cls(rng)
+        env.d, env.f, env.k = plato, fase, 0
+        env.reunir = fase == 1
+        return env
+
     # --------------------------------------------------------------
     # Estado
     # --------------------------------------------------------------
@@ -92,6 +110,7 @@ class EntornoPictoCocina:
         self.t = "rapido"
         self.u = "otro"
         self.hechos = set()        # pasos hechos en la Fase 3
+        self.reunir = False        # Fase 1 con plato conocido: juntar sus ingredientes (no pedir)
         self.turno = 0
         self.ultima_accion = 0
         self.ayudas = 0
@@ -171,6 +190,20 @@ class EntornoPictoCocina:
                 "objetivo": objetivo, "pedido": "[QUIERO] + [ ? ]  (el jugador elige)",
                 "compatibles": C, "ranking": ranking}
 
+    def _ronda_reunir(self):
+        """Fase 1 con el plato decidido: el jugador junta los ingredientes en el orden de A*.
+
+        La ronda ofrece el ingrediente que toca y tres ajenos al plato, parecidos en color o categoría.
+        """
+        faltan = [x for x in orden_ingredientes(self.d) if x not in self.I]
+        sugerido = faltan[0]
+        ajenos = [x for x in INGREDIENTES if x not in PLATOS[self.d]["ingredientes"]]
+        opciones = [sugerido] + self._distractores([sugerido], ajenos, N_OPCIONES - 1)
+        refs = [None] * len(opciones)
+        opciones, refs, correctas, objetivo = self._mezclar(opciones, refs, [sugerido], sugerido)
+        return {"fase": 1, "opciones": opciones, "refs": refs, "correctas": correctas,
+                "objetivo": objetivo, "pedido": "Junta los ingredientes: " + PLATOS[self.d]["nombre"].lower()}
+
     def _ronda_fase2(self):
         """Fase 2 (Modalidad 1): el NPC pide el paso k, p. ej. [PONER] + [PAN]."""
         accion, ing = PLATOS[self.d]["pasos"][self.k]
@@ -201,8 +234,10 @@ class EntornoPictoCocina:
         refs = list(mostrados)
 
         if len(opciones) < N_OPCIONES:              # tarjetas distractoras
-            accion_comun = max(set(a for a, _ in pasos), key=[a for a, _ in pasos].count)
-            pool = [(accion_comun, x) for x in INGREDIENTES
+            acciones = [a for a, _ in pasos]
+            accion_comun = max(sorted(set(acciones)), key=acciones.count)   # sorted: empate sin azar
+            # Cada distractora lleva la acción que tiene sentido para su ingrediente (CORTAR PAN, PONER LECHE)
+            pool = [(ACCION_NATURAL.get(x) or accion_comun, x) for x in INGREDIENTES
                     if x not in PLATOS[self.d]["ingredientes"]]
             referencias = [op for op in opciones if op[1] is not None]
             extra = self._distractores(referencias, pool, N_OPCIONES - len(opciones))
@@ -226,25 +261,36 @@ class EntornoPictoCocina:
         ronda["correctas"] = {i for i, op in enumerate(ronda["opciones"]) if op in correctas_items}
         ronda["objetivo"] = ronda["opciones"].index(objetivo_item)
 
-    def nueva_ronda(self, accion):
+    def nueva_ronda(self, accion, previas=()):
+        """Arma la pantalla y aplica la ayuda `accion`.
+        previas: ayudas que ya se dieron en este paso (botón AYUDA o errores anteriores) y siguen valiendo:
+        se aplican antes, así una ayuda nueva se suma a las anteriores y no las borra
+        (la pista de color sigue, las dos cartas siguen siendo dos). En el entrenamiento va vacío."""
         if self.f == 1:
-            ronda = self._ronda_fase1()
+            ronda = self._ronda_reunir() if self.reunir else self._ronda_fase1()
         elif self.f == 2:
             ronda = self._ronda_fase2()
         else:
             ronda = self._ronda_fase3()
 
         ronda["pista_atributo"] = None
+        ronda["texto_pista"] = "(sin ayuda)"
+        for a in (*previas, accion):
+            self._aplicar_ayuda(ronda, a)
+        return ronda
+
+    def _aplicar_ayuda(self, ronda, accion):
         obj = ronda["objetivo"]
         obj_texto = texto(ronda["opciones"][obj])
-
         if accion == 0:
-            ronda["texto_pista"] = "(sin ayuda)"
-        elif accion == 1:
+            return
+        if accion == 1:
             ronda["texto_pista"] = "Repite por voz: " + ronda["pedido"]
         elif accion == 2:
             ronda["texto_pista"] = "Resalta: " + obj_texto
         elif accion == 3:
+            if len(ronda["opciones"]) <= 2:
+                return                                   # ya quedaron dos
             incorrectas = [i for i in range(len(ronda["opciones"])) if i not in ronda["correctas"]]
             if not incorrectas:
                 incorrectas = [i for i in range(len(ronda["opciones"])) if i != obj]
@@ -264,7 +310,11 @@ class EntornoPictoCocina:
                     else ("es " + FRASE_CATEGORIA[valor])
                 ronda["texto_pista"] = (f'Pista: "{frase}"  (G color = {ganancias["color"]:.3f}, '
                                         f'G categoría = {ganancias["categoria"]:.3f})')
-        return ronda
+
+    def sumar_ayudas(self, n):
+        """Cuenta las ayudas solicitadas en el mismo turno para el estado y el resumen."""
+        self.h += n
+        self.ayudas += n
 
     # --------------------------------------------------------------
     # Tipo de error (Tabla 4)
@@ -291,7 +341,12 @@ class EntornoPictoCocina:
     # --------------------------------------------------------------
     def _avanzar(self, ronda, indice):
         elegido = ronda["opciones"][indice]
-        if self.f == 1:
+        if self.f == 1 and self.reunir:
+            self.I.append(elegido)
+            if set(PLATOS[self.d]["ingredientes"]) <= set(self.I):
+                self.f = 2
+                self.k = 0
+        elif self.f == 1:
             self.I.append(elegido)
             C = platos_compatibles(self.I)
             if len(C) == 1 and set(self.I) == set(PLATOS[C[0]]["ingredientes"]):

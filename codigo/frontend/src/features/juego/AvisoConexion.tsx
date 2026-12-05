@@ -1,35 +1,27 @@
-import { useEffect } from 'react'
+import { Personaje } from '../../arte/Personaje'
 import { nuevaPartida } from '../../lib/socket'
-import { decir } from '../../lib/tts'
 
-const TEXTOS = {
-  // Recargar vuelve al inicio; al tocar JUGAR el join con el token recupera el asiento
-  reemplazada: { frase: 'Sigues jugando en otra pestaña', boton: 'JUGAR AQUÍ', accion: () => location.reload() },
-  ocupada: { frase: 'Esta sala ya tiene un jugador', boton: 'NUEVA PARTIDA', accion: nuevaPartida },
-}
+const TEXTO = {
+  reemplazada: { titulo: 'Sigues jugando en otra pestaña', detalle: 'Esta partida ahora está abierta en otra ventana.' },
+  ocupada: { titulo: 'Esta sala ya tiene un jugador', detalle: 'Empieza una partida nueva para jugar.' },
+} as const
 
-/** La conexión se cerró a propósito (no es un error del jugador): se explica con calma y se ofrece seguir. */
-export function AvisoConexion({ motivo }: { motivo: keyof typeof TEXTOS }) {
-  const { frase, boton, accion } = TEXTOS[motivo]
-
-  useEffect(() => {
-    decir(frase)
-  }, [frase])
-
+export function AvisoConexion({ motivo }: { motivo: 'reemplazada' | 'ocupada' }) {
+  const t = TEXTO[motivo]
   return (
-    <div className="flex min-h-dvh flex-col bg-indigo text-blanco">
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center gap-10 px-4 py-8">
-        <p role="status" className="text-center text-5xl font-black sm:text-6xl">
-          {frase}
-        </p>
+    <div className="fondo-cocina grid h-dvh place-items-center p-6">
+      <div className="flex max-w-lg flex-col items-center gap-4 rounded-tarjeta border-4 border-borde bg-superficie p-6 text-center shadow-suave">
+        <Personaje rol="cocinera" animo="pensando" className="h-36" />
+        <h1 className="text-3xl font-black">{t.titulo}</h1>
+        <p className="text-xl text-suave">{t.detalle}</p>
         <button
           type="button"
-          onClick={accion}
-          className="min-h-28 w-full max-w-md rounded-pildora border-4 border-tinta bg-maiz px-10 font-titulo text-4xl font-black text-tinta shadow-bloque active:translate-y-1.5 active:shadow-none"
+          onClick={nuevaPartida}
+          className="min-h-20 rounded-full border-4 border-borde bg-primario px-10 font-titulo text-3xl font-black text-white shadow-bloque active:translate-y-1.5 active:shadow-none"
         >
-          {boton}
+          Partida nueva
         </button>
-      </main>
+      </div>
     </div>
   )
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react'
+import { Galeria } from './arte/Galeria'
 import { AvisoConexion } from './features/juego/AvisoConexion'
+import { PantallaFinal } from './features/juego/PantallaFinal'
 import { PantallaInicio } from './features/juego/PantallaInicio'
 import { PantallaJuego } from './features/juego/PantallaJuego'
-import { PantallaVictoria } from './features/juego/PantallaVictoria'
 import { useJuego } from './features/juego/store'
 import { nuevoId } from './lib/id'
 import { useGameSocket } from './lib/socket'
 
-const CLAVE_SALA = 'pictoqhatu.sala'
+const CLAVE_SALA = 'pictococina.sala'
 
 /** La sala se guarda en la pestaña para que una recarga vuelva al mismo asiento. */
 function salaInicial() {
@@ -30,8 +31,9 @@ export default function App() {
   const pantalla = useJuego((s) => s.pantalla)
   const cerrada = useJuego((s) => s.cerrada)
 
+  if (new URLSearchParams(location.search).get('galeria') === '1') return <Galeria />
   if (cerrada) return <AvisoConexion motivo={cerrada} />
-  if (pantalla === 'final') return <PantallaVictoria />
+  if (pantalla === 'final') return <PantallaFinal />
   if (pantalla === 'juego') return <PantallaJuego enviar={enviar} />
   return <PantallaInicio enviar={enviar} />
 }

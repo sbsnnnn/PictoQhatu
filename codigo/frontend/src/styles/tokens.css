@@ -1,28 +1,71 @@
-/* Tokens de diseño (CLAUDE.md §8). Los componentes usan estas clases, nunca hex a mano. */
-@theme {
-  --color-qhatu: #9e1b32; /* rol cliente, encabezado — texto blanco 7.9:1 */
-  --color-maiz: #ffc72c; /* botón principal — texto tinta 10.8:1 */
-  --color-naranja: #f28c28; /* [AYUDA], acentos — texto tinta 6.9:1 */
-  --color-indigo: #3f4fb8; /* rol vendedor — texto blanco 7.0:1 */
-  --color-verde: #15803d; /* acierto, [SÍ] — texto blanco 5.0:1 */
-  --color-morado: #6d28d9; /* panel del educador — texto blanco 7.1:1 */
-  --color-crema: #fff8ec; /* fondo de tarjetas y área de juego */
-  --color-tinta: #1f1a2e; /* texto y bordes — sobre crema 16:1 */
-  --color-blanco: #ffffff;
+/* Guía de estilo PictoCocina. Los componentes usan estas clases (bg-fondo, text-texto, border-borde...), nunca hex a mano.
+   Dos paletas intercambiables con data-tema en <html>: "menta" (calma, por defecto) y "calida" (cálida, más energía).
+   Reglas: contraste de texto ≥ 4.5:1; el error nunca es rojo (se usa violeta suave + borde punteado); el acierto es verde con ícono;
+   el color nunca va solo: siempre lleva ícono o palabra. */
+:root,
+[data-tema='menta'] {
+  --c-fondo: #f2faf6; /* fondo de pantalla: blanco con un toque de menta, descansa la vista */
+  --c-fondo2: #dff1e7; /* zonas secundarias: mesa, panel de ingredientes */
+  --c-superficie: #ffffff; /* tarjetas y globos de diálogo */
+  --c-texto: #1f2a33; /* texto sobre fondo: 14:1 */
+  --c-suave: #4b5b66; /* texto secundario: 7:1 */
+  --c-borde: #2b3a45; /* contornos gruesos: separan cada objeto del fondo */
+  --c-primario: #17756a; /* acción principal, texto blanco 5.5:1 */
+  --c-primario-claro: #cdebe4;
+  --c-acento: #f5a524; /* ayuda y énfasis, texto oscuro 9:1 */
+  --c-acento-claro: #fff0cf;
+  --c-exito: #1e7f43; /* acierto, texto blanco 5.0:1 */
+  --c-exito-claro: #d6f1df;
+  --c-casi: #5b4bc4; /* "casi": violeta suave en lugar de rojo, texto blanco 6.5:1 */
+  --c-casi-claro: #ece8fb;
+  --c-mesa: #ebcb9b;
+}
+[data-tema='calida'] {
+  --c-fondo: #fff5e6;
+  --c-fondo2: #ffe3bd;
+  --c-superficie: #ffffff;
+  --c-texto: #2b1b12;
+  --c-suave: #5e4636;
+  --c-borde: #4a2e1f;
+  --c-primario: #c2410c;
+  --c-primario-claro: #ffd9c4;
+  --c-acento: #ffc93c;
+  --c-acento-claro: #fff1c2;
+  --c-exito: #1e7f43;
+  --c-exito-claro: #d6f1df;
+  --c-casi: #5b4bc4;
+  --c-casi-claro: #ece8fb;
+  --c-mesa: #e9b878;
+}
 
+@theme inline {
+  --color-fondo: var(--c-fondo);
+  --color-fondo2: var(--c-fondo2);
+  --color-superficie: var(--c-superficie);
+  --color-texto: var(--c-texto);
+  --color-suave: var(--c-suave);
+  --color-borde: var(--c-borde);
+  --color-primario: var(--c-primario);
+  --color-primario-claro: var(--c-primario-claro);
+  --color-acento: var(--c-acento);
+  --color-acento-claro: var(--c-acento-claro);
+  --color-exito: var(--c-exito);
+  --color-exito-claro: var(--c-exito-claro);
+  --color-casi: var(--c-casi);
+  --color-casi-claro: var(--c-casi-claro);
+  --color-mesa: var(--c-mesa);
+}
+
+@theme {
+  /* Andika fue diseñada para quienes aprenden a leer; Nunito redondea los títulos y los hace amables */
   --font-texto: 'Andika', 'Atkinson Hyperlegible', system-ui, sans-serif;
   --font-titulo: 'Nunito', 'Andika', system-ui, sans-serif;
 
   --radius-tarjeta: 1.75rem;
   --radius-pildora: 999px;
 
-  /* Sombra "de bloque": desplazada y sin difuminar, como una pieza encajada */
-  --shadow-bloque: 0 6px 0 0 var(--color-tinta);
-  --shadow-bloque-sm: 0 3px 0 0 var(--color-tinta);
-  /* Sombra de bloque suave del área de juego (tarjetas, burbuja, barra inferior) */
-  --shadow-suave: 0 8px 0 0 rgb(31 26 46 / 0.2);
-  --shadow-suave-sm: 0 5px 0 0 rgb(31 26 46 / 0.2);
-
-  /* Objetivo táctil mínimo en el juego (§2) */
-  --spacing-toque: 96px;
+  /* Sombras "de bloque": sin difuminar, como piezas de juguete que se pueden presionar */
+  --shadow-bloque: 0 6px 0 0 rgb(31 42 51 / 0.85);
+  --shadow-suave: 0 7px 0 0 rgb(31 42 51 / 0.16);
+  --shadow-suave-sm: 0 4px 0 0 rgb(31 42 51 / 0.16);
 }

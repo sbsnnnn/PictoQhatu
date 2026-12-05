@@ -191,3 +191,7 @@ Desde `codigo/`, con el entorno virtual activo:
 | Regresión contra el MVP del Hito 1 | `pytest ia_models/tests` | `ia_models/tests/referencia/` |
 
 Las dos corridas usan la misma semilla de entrenamiento (42) y de evaluación (2026), así que `baseline_vs_q.csv` y `resultados_experimento_a.csv` coinciden (el segundo con dos decimales). No hay notebooks: todo se reproduce con estos scripts.
+
+## Ayuda adaptativa en la v7
+
+En «Yo pido», elegir ingredientes es libre: el juego fija a0 y usa ID3 para identificar el plato. El agente Q interviene al juntar ingredientes en «Yo cocino» y al preparar en ambos modos. Juntar reutiliza el estado reducido de la fase 1. El entrenamiento se mantiene en el flujo del simulador original y no recorre esa variante.

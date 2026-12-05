@@ -1,78 +1,84 @@
-// Servidor simulado (?mock=1): una partida A→B guionada que respeta el contrato de protocol.ts.
+// Servidor simulado (?mock=1): una partida guionada que respeta el contrato de protocol.ts.
 // Sirve para trabajar la interfaz sin backend. Con &final=solucion termina con victory=false.
+// Respeta el modo elegido (Yo pido / Yo cocino). El plato es el de &plato= (sandwich, ensalada_frutas,
+// arroz_con_pollo, ensalada, desayuno); sin &plato= es el sándwich. Se pide, se junta y se cocina ese mismo plato.
+import catalogo from '../../../../datos/catalogo/pictos.json'
+import { PLATOS, type Paso } from './recetas'
 import { nuevoId } from './id'
 import type { Conexion } from './socket'
 import type { Fase, Hint, MensajeCliente, MensajeServidor, Option, Picto, Seat } from './protocol'
 
 const picto = (id: string, label: string): Picto => ({ id, label, img: `/pictos/${id.toLowerCase()}.png` })
 
-// Copiados de datos/catalogo/pictos.json
-const P = {
-  pan: picto('pan', 'PAN'),
-  pollo: picto('pollo', 'POLLO'),
-  lechuga: picto('lechuga', 'LECHUGA'),
-  tomate: picto('tomate', 'TOMATE'),
-  manzana: picto('manzana', 'MANZANA'),
-  platano: picto('platano', 'PLÁTANO'),
-  naranja: picto('naranja', 'NARANJA'),
-  queso: picto('queso', 'QUESO'),
-  QUIERO: picto('QUIERO', 'QUIERO'),
-  PONER: picto('PONER', 'PONER'),
-  CORTAR: picto('CORTAR', 'CORTAR'),
-  MEZCLAR: picto('MEZCLAR', 'MEZCLAR'),
-  PREPARAR: picto('PREPARAR', 'PREPARAR'),
-  SI: picto('SI', 'SÍ'),
-  NO: picto('NO', 'NO'),
-  sandwich: picto('sandwich', 'SÁNDWICH'),
-}
+const P: Record<string, Picto> = Object.fromEntries(
+  Object.entries({ ...catalogo.ingredientes, ...catalogo.platos, ...catalogo.acciones, ...catalogo.control })
+    .map(([id, p]) => [id, picto(id, p.etiqueta)]),
+)
+const POOL = Object.keys(catalogo.ingredientes)
 const HUECO: Picto = { id: '?', label: '?', img: '' }
 
 const ingr = (p: Picto): Option => ({ id: p.id, label: p.label, pictos: [p] })
-const paso = (p: Picto): Option => ({ id: `PONER:${p.id}`, label: `PONER ${p.label}`, pictos: [P.PONER, p] })
-const hint = (action: Hint['action'], target: string | null = null, speech = ''): Hint => ({
+/** Tarjeta de paso de la fase 3: PONER PAN, CORTAR MANZANA o MEZCLAR. */
+const paso = ([accion, ing]: Paso): Option =>
+  ing ? { id: `${accion}:${ing}`, label: `${accion} ${P[ing].label}`, pictos: [P[accion], P[ing]] } : { id: accion, label: accion, pictos: [P[accion]] }
+const ATRIB: Record<string, { color: string; categoria: string }> = catalogo.ingredientes
+const ingDe = (id: string) => id.split(':').pop() ?? id
+/** Pista a5: la categoría si ninguna otra carta la comparte; si no, el color; si ninguno distingue, null. */
+function atributo(target: string, options: Option[]): Hint['attribute'] {
+  const t = ATRIB[ingDe(target)]
+  if (!t) return null
+  const otras = options.filter((o) => o.id !== target).map((o) => ATRIB[ingDe(o.id)])
+  if (otras.every((a) => a?.categoria !== t.categoria)) return { name: 'categoria', value: t.categoria }
+  if (otras.every((a) => a?.color !== t.color)) return { name: 'color', value: t.color }
+  return null
+}
+const hint = (action: Hint['action'], target: string | null = null, speech = '', attribute: Hint['attribute'] = null): Hint => ({
   action,
   kind: ({ a1: 'repetir', a2: 'resaltar', a3: 'reducir', a4: 'mostrar', a5: 'atributo' } as const)[action],
-  target,
+  target: action === 'a2' || action === 'a4' ? target : null,
   speech,
-  attribute: action === 'a5' ? { name: 'categoria', value: 'verdura' } : null,
+  attribute,
 })
 
 interface Ronda {
   phase: Fase
   prompt: Picto[]
   options: Option[]
+  /** La sugerida (ayudas a2/a4). */
   correcta: string
+  /** Todas las que valen (al juntar, cualquier cosa que falte de la lista). */
+  validas?: string[]
   hint: Hint | null
+  /** Ayudas anteriores del mismo paso que siguen activas. */
+  pistas?: Hint[]
 }
 
-const SANDWICH = [P.pan, P.pollo, P.lechuga, P.tomate]
-
-// Tramo A (cliente, fase 1): el jugador pide los ingredientes; cada ronda muestra una ayuda distinta
-const tramoA = (): Ronda[] => [
-  { phase: 1, prompt: [P.QUIERO, HUECO], options: [P.pan, P.manzana, P.queso, P.naranja].map(ingr), correcta: 'pan', hint: null },
-  { phase: 1, prompt: [P.QUIERO, HUECO], options: [P.platano, P.pollo, P.manzana, P.queso].map(ingr), correcta: 'pollo', hint: hint('a1', null, 'QUIERO') },
-  { phase: 1, prompt: [P.QUIERO, HUECO], options: [P.naranja, P.queso, P.lechuga, P.platano].map(ingr), correcta: 'lechuga', hint: hint('a2', 'lechuga') },
-  { phase: 1, prompt: [P.QUIERO, HUECO], options: [P.manzana, P.tomate].map(ingr), correcta: 'tomate', hint: hint('a3') },
-]
-
-// Tramo B (vendedor): fase 2 guiada y fase 3 con tarjetas de paso
-const tramoB = (): Ronda[] => [
-  { phase: 2, prompt: [P.PONER, P.pan], options: [P.pan, P.manzana, P.queso, P.platano].map(ingr), correcta: 'pan', hint: null },
-  { phase: 2, prompt: [P.PONER, P.pollo], options: [P.naranja, P.pollo, P.queso, P.tomate].map(ingr), correcta: 'pollo', hint: hint('a4', 'pollo') },
-  // shortcut: el sándwich no lleva frutas, así que la pista de atributo dice VERDURA en vez de FRUTA
-  { phase: 2, prompt: [P.PONER, P.lechuga], options: [P.manzana, P.platano, P.lechuga, P.naranja].map(ingr), correcta: 'lechuga', hint: hint('a5', null, 'Es una VERDURA') },
-  { phase: 2, prompt: [P.PONER, P.tomate], options: [P.tomate, P.pan, P.queso, P.manzana].map(ingr), correcta: 'tomate', hint: null },
-]
-
+// Tramos de la partida, igual que el servidor real (backend/app/game/session.py):
+//   pedir (cliente): elige libre los ingredientes del plato (sin ayudas) y lo confirma con SÍ/NO
+//   preparar (Yo pido): Pica le enseña a preparar el plato confirmado (fase 2) y luego lo hace sin guía (fase 3)
+//   cocinar (Yo cocino): junta los ingredientes en el orden de la receta (fase 1), con guía (fase 2) y sin guía (fase 3)
+// El plato que se cocina es SIEMPRE el que se pidió.
 export function crearMock(alRecibir: (m: MensajeServidor) => void): Conexion {
-  const finalConSolucion = new URLSearchParams(location.search).get('final') === 'solucion'
+  const params = new URLSearchParams(location.search)
+  const finalConSolucion = params.get('final') === 'solucion'
+  const pedido = params.get('plato') ?? ''
+  const plato = Object.hasOwn(PLATOS, pedido) ? pedido : 'sandwich'
+  const { nombre, pasos } = PLATOS[plato]
+  const platoPicto = P[plato] ?? picto(plato, nombre.toLocaleUpperCase('es'))
+  // Ingredientes en el orden en que los usa la receta (como orden_ingredientes en el backend)
+  const ingredientes = [...new Set(pasos.flatMap(([, ing]) => ing ? [ing] : []))]
+  const ajenos = POOL.filter((x) => !ingredientes.includes(x))
+  let modo = 'A'
   let timers: ReturnType<typeof setTimeout>[] = []
   const emitir = (m: MensajeServidor, ms = 250) => timers.push(setTimeout(() => alRecibir(m), ms))
 
   let seat: Seat = 'cliente'
-  let rondas = tramoA()
-  let actual: Ronda | null = null
+  let tramo: 'pedir' | 'preparar' | 'cocinar' = 'pedir'
+  let fase: Fase = 1
+  let elegidos: string[] = []
+  let k = 0
   let fase3Hechos = 0
+  let actual: Ronda | null = null
   let turno = 0
   let ayudas = 0
   let errores = 0
@@ -80,76 +86,136 @@ export function crearMock(alRecibir: (m: MensajeServidor) => void): Conexion {
   const enviarRonda = (r: Ronda, ms = 600) => {
     actual = r
     if (r.hint) ayudas += 1
-    emitir({ type: 'round', seat, phase: r.phase, turn: turno, prompt: r.prompt, options: r.options, hint: r.hint }, ms)
+    emitir({ type: 'round', seat, phase: r.phase, turn: turno, prompt: r.prompt, options: r.options, hint: r.hint, pistas: r.pistas ?? [] }, ms)
+  }
+  const girar = <T,>(xs: T[], n: number) => [...xs.slice(n % xs.length), ...xs.slice(0, n % xs.length)]
+
+  /** Pedir: un ingrediente del plato y tres que no son del plato. */
+  const rondaPedir = (): Ronda => {
+    const i = elegidos.length
+    const ing = ingredientes[i]
+    const otros = [0, 1, 2].map((j) => ajenos[(i * 3 + j) % ajenos.length])
+    return { phase: 1, prompt: [P.QUIERO, HUECO], options: girar([ing, ...otros], i).map((x) => ingr(P[x])), correcta: ing, hint: null }
+  }
+
+  /** Juntar: la lista de la receta en el globo; se busca lo que toca (en orden) entre tres que no son del plato. */
+  const rondaJuntar = (): Ronda => {
+    const toca = ingredientes[elegidos.length]
+    const otros = [0, 1, 2].map((j) => ajenos[(elegidos.length * 3 + j) % ajenos.length])
+    return {
+      phase: 1,
+      prompt: ingredientes.map((x) => P[x]),
+      options: girar([toca, ...otros], elegidos.length + 1).map((x) => ingr(P[x])),
+      correcta: toca,
+      hint: null,
+    }
+  }
+
+  /** Fase 2 guiada: se pide el paso k. */
+  const rondaGuiada = (): Ronda => {
+    const [accion, ing] = pasos[k]
+    if (!ing) {
+      const o = [P.MEZCLAR, P.PONER, P.CORTAR, P.PREPARAR].map(ingr)
+      return { phase: 2, prompt: [P.MEZCLAR], options: [o[2], o[0], o[3], o[1]], correcta: 'MEZCLAR', hint: null }
+    }
+    const otros = [0, 1, 2].map((j) => ajenos[(k * 3 + j) % ajenos.length])
+    return { phase: 2, prompt: [P[accion], P[ing]], options: girar([ing, ...otros], k).map((x) => ingr(P[x])), correcta: ing, hint: k === 1 ? hint('a4', ing) : null }
   }
 
   const rondaFase3 = (h: Hint | null = null): Ronda => {
-    const restantes = SANDWICH.slice(fase3Hechos)
+    const restantes = pasos.slice(fase3Hechos)
     // Las tarjetas que faltan, en otro orden para que no baste con tocar la primera
     const options = [...restantes].reverse().map(paso)
-    return { phase: 3, prompt: [P.PREPARAR, P.sandwich], options, correcta: `PONER:${restantes[0].id}`, hint: h }
+    return { phase: 3, prompt: [P.PREPARAR, platoPicto], options, correcta: paso(restantes[0]).id, hint: h }
   }
 
-  const siguiente = () => {
-    if (actual?.phase === 3) {
-      fase3Hechos += 1
-      if (fase3Hechos === SANDWICH.length) {
-        emitir({
-          type: 'game_over',
-          victory: !finalConSolucion,
-          summary: {
-            turnos: turno,
-            ayudas,
-            errores,
-            plato: P.sandwich,
-            solucion: finalConSolucion ? SANDWICH.map(paso) : [],
-          },
-        })
-        return
+  const fin = (victory: boolean) =>
+    emitir({ type: 'game_over', victory, summary: { turnos: turno, ayudas, errores, plato: platoPicto, solucion: victory ? [] : pasos.map(paso) } })
+
+  /** Entra a la cocina con el plato pedido. */
+  const entrarCocina = (ms: number) => {
+    seat = 'vendedor'
+    tramo = modo === 'A' ? 'preparar' : 'cocinar'
+    fase = tramo === 'preparar' ? 2 : 1
+    elegidos = []
+    k = 0
+    emitir({ type: 'role_swap', seat, order: [P.QUIERO, platoPicto] }, ms)
+    enviarRonda(fase === 1 ? rondaJuntar() : rondaGuiada(), ms + 350)
+  }
+
+  /** Tras un acierto: avanza el estado y manda lo que sigue. */
+  const avanzar = (id: string) => {
+    if (fase === 1) {
+      elegidos.push(id as string)
+      if (elegidos.length < ingredientes.length) return enviarRonda(tramo === 'pedir' ? rondaPedir() : rondaJuntar())
+      if (tramo === 'pedir') {
+        actual = null
+        return emitir({ type: 'confirm', prompt: [P.QUIERO, platoPicto] }, 600)
       }
-      return enviarRonda(rondaFase3())
+      fase = 2
+      emitir({ type: 'phase_change', phase: 2 }, 400)
+      return enviarRonda(rondaGuiada(), 500)
     }
-    const r = rondas.shift()
-    if (r) return enviarRonda(r)
-    if (seat === 'cliente') {
-      actual = null
-      return emitir({ type: 'confirm', prompt: [P.QUIERO, P.sandwich] }, 600)
+    if (fase === 2) {
+      k += 1
+      if (k < pasos.length) return enviarRonda(rondaGuiada())
+      fase = 3
+      fase3Hechos = 0
+      emitir({ type: 'phase_change', phase: 3 }, 400)
+      return enviarRonda(rondaFase3(), 500)
     }
-    // Fin de la fase 2
-    emitir({ type: 'phase_change', phase: 3 }, 400)
-    fase3Hechos = 0
-    enviarRonda(rondaFase3(), 500)
+    fase3Hechos += 1
+    if (fase3Hechos === pasos.length) return fin(!finalConSolucion)
+    enviarRonda(rondaFase3())
   }
 
-  // [AYUDA] y los errores suben un escalón de ayuda sobre el mismo tablero
+  // [AYUDA] y los errores suben un escalón de ayuda sobre el mismo tablero, como el servidor real: cada ayuda es
+  // más fuerte que las anteriores (repetir < color/categoría < resaltar < dejar dos < mostrar) y se suma a ellas
   const escalar = () => {
     if (!actual) return
-    const orden: Hint['action'][] = ['a1', 'a2', 'a3', 'a4']
-    const prev = actual.hint ? orden.indexOf(actual.hint.action) : -1
-    const accion = orden[Math.min(prev + 1, orden.length - 1)]
+    if (tramo === 'pedir') return enviarRonda({ ...actual, hint: null }, 300) // al pedir no hay ayudas
+    const orden: Hint['action'][] = ['a1', 'a5', 'a2', 'a3', 'a4']
+    const dadas = [...(actual.pistas ?? []), ...(actual.hint ? [actual.hint] : [])]
+    const tope = Math.max(-1, ...dadas.map((h) => orden.indexOf(h.action)))
     let options = actual.options
-    if (accion === 'a3' && options.length > 2) {
-      const otra = options.find((o) => o.id !== actual!.correcta)!
+    let nueva: Hint | null = null
+    for (const accion of orden.slice(tope + 1)) {
+      const attr = accion === 'a5' ? atributo(actual.correcta, options) : null
+      if (accion === 'a5' && !attr) continue // ni el color ni la categoría la distinguen
+      nueva = hint(accion, actual.correcta, accion === 'a1' ? actual.prompt.map((p) => p.label).join(' ') : '', attr)
+      break
+    }
+    nueva ??= hint('a4', actual.correcta)
+    if (nueva.action === 'a3' && options.length > 2) {
+      const validas = actual.validas ?? [actual.correcta]
+      const otra = options.find((o) => !validas.includes(o.id))!
       options = options.filter((o) => o.id === actual!.correcta || o === otra)
     }
-    const speech = accion === 'a1' ? actual.prompt.map((p) => p.label).join(' ') : ''
-    const target = accion === 'a2' || accion === 'a4' ? actual.correcta : null
-    enviarRonda({ ...actual, options, hint: hint(accion, target, speech) }, 300)
+    // repetir no queda como pista; las demás siguen activas
+    const pistas = dadas.filter((h) => h.kind !== 'repetir' && h.action !== nueva!.action)
+    enviarRonda({ ...actual, options, hint: nueva, pistas }, 300)
   }
 
   const recibir = (m: MensajeCliente) => {
     switch (m.type) {
       case 'join':
+        modo = m.modo === 'B' ? 'B' : 'A'
+        if (modo === 'B' && !actual && seat === 'cliente') {
+          // "Yo cocino": la clienta pide el plato desde el inicio
+          emitir({ type: 'joined', seat: 'vendedor', seat_token: m.seat_token ?? nuevoId() })
+          entrarCocina(300)
+          return
+        }
         emitir({ type: 'joined', seat, seat_token: m.seat_token ?? nuevoId() })
         if (actual) enviarRonda(actual)
-        else siguiente()
+        else enviarRonda(rondaPedir())
         return
       case 'tap': {
         if (!actual || !actual.options.some((o) => o.id === m.option_id)) return // id ausente: se ignora
         turno += 1
-        const ok = m.option_id === actual.correcta
+        const ok = (actual.validas ?? [actual.correcta]).includes(m.option_id)
         emitir({ type: 'feedback', ok, npc: [ok ? P.SI : P.NO], option_id: m.option_id }, 150)
-        if (ok) siguiente()
+        if (ok) avanzar(m.option_id)
         else {
           errores += 1
           escalar()
@@ -157,20 +223,17 @@ export function crearMock(alRecibir: (m: MensajeServidor) => void): Conexion {
         return
       }
       case 'help':
-        escalar()
+        if (tramo !== 'pedir') escalar() // al pedir no hay botón AYUDA
         return
       case 'answer':
         if (m.value === 'NO') {
           // El pedido se reinicia con amabilidad, sin contar error
           emitir({ type: 'feedback', ok: true, npc: [], option_id: null }, 150)
-          rondas = tramoA()
-          siguiente()
+          elegidos = []
+          enviarRonda(rondaPedir())
           return
         }
-        seat = 'vendedor'
-        emitir({ type: 'role_swap', seat, order: [P.QUIERO, P.sandwich] }, 150)
-        rondas = tramoB()
-        siguiente()
+        entrarCocina(150) // se cocina el mismo plato que se confirmó
         return
     }
   }

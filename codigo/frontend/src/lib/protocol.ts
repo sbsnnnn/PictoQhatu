@@ -45,7 +45,7 @@ export interface Summary {
 
 // ---------------- Cliente -> servidor ----------------
 export type MensajeCliente =
-  | { type: 'join'; alias: string; avatar: string; seat_token: string | null }
+  | { type: 'join'; alias: string; avatar: string; seat_token: string | null; modo?: 'A' | 'B' }
   | { type: 'tap'; option_id: string; ms: number }
   | { type: 'help' }
   | { type: 'answer'; value: 'SI' | 'NO' }
@@ -60,7 +60,8 @@ export type MensajeServidor =
       turn: number
       prompt: Picto[]
       options: Option[]
-      hint: Hint | null
+      hint: Hint | null // la ayuda nueva de esta ronda
+      pistas?: Hint[] // ayudas anteriores del mismo paso que siguen activas (no se borran)
     }
   | { type: 'feedback'; ok: boolean; npc: Picto[]; option_id: string | null }
   | { type: 'confirm'; prompt: Picto[] }

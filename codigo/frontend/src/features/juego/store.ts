@@ -1,69 +1,125 @@
-// Estado de la partida derivado solo de los mensajes del servidor. El front nunca calcula aciertos.
+// Estado de la partida derivado solo de los mensajes del servidor. El front nunca calcula aciertos:
+// solo dibuja lo que el servidor aceptó (la canasta, el plato) y decide cómo contarlo.
 import { create } from 'zustand'
+import type { Pieza } from '../../arte/Mesa'
+import type { Modo } from '../../lib/ajustes'
+import { fraseAprender, fraseConfirma, fraseFase2, fraseFase3, fraseFinal, fraseInicioCocina } from '../../lib/dialogo'
 import type { Fase, MensajeServidor, Picto, Round, Seat, Summary } from '../../lib/protocol'
-import { textoFrase } from '../../lib/tts'
 
 type Feedback = Extract<MensajeServidor, { type: 'feedback' }>
 
+/** Momento especial que se celebra con un cartel y una frase antes de seguir. */
+export interface Aviso {
+  tipo: 'inicio' | 'rol' | 'fase' | 'pedido'
+  titulo: string
+  voz: string
+  /** Quién lo dice (se dibuja en el cartel); sin valor, Pica la cocinera. */
+  quien?: 'cocinera' | 'cliente'
+}
+
+const ACCIONES = ['PONER', 'CORTAR', 'MEZCLAR', 'PREPARAR']
+
 export interface EstadoJuego {
   pantalla: 'inicio' | 'juego' | 'final'
+  modo: Modo
   seat: Seat | null
   phase: Fase | null
   round: Round | null
   feedback: Feedback | null
   confirm: Picto[] | null
-  /** Lo que pide la IA clienta en el Modo B; queda a la vista mientras el jugador prepara. */
+  /** El plato que se prepara ([QUIERO, plato]): el confirmado o el que pidió la clienta; queda a la vista. */
   pedido: Picto[] | null
-  /** MI CANASTA: ingredientes que el servidor aceptó en la fase 1 (el front no decide aciertos). */
-  canasta: Picto[]
-  /** EL PLATO del vendedor: lo que el servidor aceptó en el tramo B (se vacía al empezar la fase 3). */
-  plato: Picto[]
-  /** Frase que se dice una vez antes del próximo prompt (cambio de rol o de fase). */
-  aviso: string | null
-  /** Aviso que acompaña a la ronda actual (se dice antes de su prompt). */
-  avisoRonda: string | null
+  /** Id del plato del momento ("sandwich"): el pedido del Modo B o el que el agente deduce en el Modo A. */
+  platoId: string | null
+  /** Ingredientes que el servidor aceptó en la fase 1: lo pedido o lo juntado (quedan en la mesa). */
+  canasta: Pieza[]
+  /** Lo que el servidor aceptó en el plato (fases 2 y 3). */
+  plato: Pieza[]
+  /** Se vacía la mesa cuando llega la primera ronda de la fase 3. */
+  limpiarMesa: boolean
+  /** Aviso que se dice y se celebra antes del próximo prompt. */
+  aviso: Aviso | null
+  /** Aviso que acompaña a la ronda actual. */
+  avisoRonda: Aviso | null
   victory: boolean
   summary: Summary | null
   /** El servidor cerró la conexión para siempre: el asiento se abrió en otra pestaña o la sala está ocupada. */
   cerrada: 'reemplazada' | 'ocupada' | null
   /** Mensajes que llegan mientras se muestra un feedback; se aplican al terminarlo. */
   cola: MensajeServidor[]
+  /** Cuántos aciertos lleva el jugador en esta partida (para variar las frases). */
+  aciertos: number
   recibir: (m: MensajeServidor) => void
   terminarFeedback: () => void
+  empezar: (modo: Modo) => void
 }
+
+const idPlato = (pictos: Picto[]) => pictos[pictos.length - 1]?.id ?? null
 
 function aplicar(s: EstadoJuego, m: MensajeServidor): Partial<EstadoJuego> {
   switch (m.type) {
     case 'joined':
       return { seat: m.seat, pantalla: 'juego' }
-    case 'round':
-      return { round: m, seat: m.seat, phase: m.phase, confirm: null, pantalla: 'juego', avisoRonda: s.aviso, aviso: null }
+    case 'round': {
+      const base: Partial<EstadoJuego> = {
+        round: m,
+        seat: m.seat,
+        phase: m.phase,
+        confirm: null,
+        pantalla: 'juego',
+        avisoRonda: s.aviso,
+        aviso: null,
+      }
+      if (s.limpiarMesa) {
+        base.plato = []
+        base.limpiarMesa = false
+      }
+      return base
+    }
     case 'feedback': {
       // shortcut: la canasta vive en el navegador; tras recargar la pestaña empieza vacía hasta el próximo acierto
       if (!m.option_id) return { feedback: m, canasta: [] } // [NO] en la confirmación: el pedido empieza de nuevo
       const opcion = m.ok ? s.round?.options.find((o) => o.id === m.option_id) : undefined
       if (!opcion) return { feedback: m }
-      // Fase 1: el ingrediente pedido. Fases 2 y 3: el último picto del paso ([PONER, pollo] → pollo; [MEZCLAR])
-      if (s.round?.phase === 1) return { feedback: m, canasta: [...s.canasta, opcion.pictos[0]] }
-      return { feedback: m, plato: [...s.plato, opcion.pictos[opcion.pictos.length - 1]] }
+      const ids = opcion.pictos.map((p) => p.id)
+      const promptAccion = s.round?.prompt.find((p) => ACCIONES.includes(p.id))?.id ?? null
+      const accion = ids.find((i) => ACCIONES.includes(i)) ?? (s.round?.phase === 2 ? promptAccion : null)
+      const ing = ids.find((i) => !ACCIONES.includes(i)) ?? null
+      const pieza: Pieza = { ing, accion }
+      if (s.round?.phase === 1) return { feedback: m, canasta: [...s.canasta, pieza], aciertos: s.aciertos + 1 }
+      return { feedback: m, plato: [...s.plato, pieza], aciertos: s.aciertos + 1 }
     }
-    case 'confirm':
-      return { confirm: m.prompt }
-    case 'role_swap':
-      // Al reconectar en el Modo B el servidor reenvía el role_swap: mismo asiento, no se borra lo ya armado
-      if (s.seat === m.seat) return { pedido: m.order }
+    case 'confirm': {
+      const platoId = idPlato(m.prompt)
       return {
-        seat: m.seat,
-        round: null,
-        canasta: [],
-        plato: [],
-        pedido: m.order,
-        aviso: `${m.seat === 'vendedor' ? 'Ahora tú preparas la comida' : 'Ahora tú pides la comida'}. ${textoFrase(m.order)}`,
+        confirm: m.prompt,
+        platoId,
+        aviso: null,
       }
+    }
+    case 'role_swap': {
+      const platoId = idPlato(m.order)
+      // Al reconectar en el Modo B el servidor reenvía el role_swap: mismo asiento, no se borra lo ya armado
+      if (s.seat === m.seat && s.pedido) return { pedido: m.order, platoId }
+      // B (Yo cocino): la clienta pide desde el inicio. A (Yo pido): Pica le enseña a preparar lo que confirmó
+      const aviso: Aviso =
+        s.modo === 'B'
+          ? { tipo: 'inicio', titulo: '¡Hoy cocinas tú!', voz: platoId ? fraseInicioCocina(platoId) : '', quien: 'cliente' }
+          : { tipo: 'rol', titulo: '¡A la cocina!', voz: platoId ? fraseAprender(platoId) : '' }
+      return { seat: m.seat, round: null, canasta: [], plato: [], pedido: m.order, platoId, aviso }
+    }
     case 'phase_change':
-      return { phase: m.phase, round: null, plato: m.phase === 3 ? [] : s.plato, aviso: m.phase === 3 ? 'Ahora arma el plato tú solo' : null }
+      return {
+        phase: m.phase,
+        round: null,
+        limpiarMesa: m.phase === 3,
+        aviso:
+          m.phase === 3
+            ? { tipo: 'fase', titulo: '¡Ahora sin guía!', voz: fraseFase3() }
+            : { tipo: 'fase', titulo: '¡Ya tenemos todo!', voz: fraseFase2(s.platoId) },
+      }
     case 'game_over':
-      return { pantalla: 'final', victory: m.victory, summary: m.summary }
+      return { pantalla: 'final', victory: m.victory, summary: m.summary, platoId: m.summary.plato.id }
     case 'error':
       // Mensaje inválido: nunca se muestra como fracaso
       console.warn('servidor:', m.message)
@@ -73,20 +129,25 @@ function aplicar(s: EstadoJuego, m: MensajeServidor): Partial<EstadoJuego> {
 
 export const useJuego = create<EstadoJuego>()((set, get) => ({
   pantalla: 'inicio',
+  modo: 'A',
   seat: null,
   phase: null,
   round: null,
   feedback: null,
   confirm: null,
   pedido: null,
+  platoId: null,
   canasta: [],
   plato: [],
+  limpiarMesa: false,
   aviso: null,
   avisoRonda: null,
   victory: false,
   summary: null,
   cerrada: null,
   cola: [],
+  aciertos: 0,
+  empezar: (modo) => set({ modo, aciertos: 0 }),
   recibir: (m) => {
     if (get().feedback && m.type !== 'joined' && m.type !== 'error') {
       set((s) => ({ cola: [...s.cola, m] }))
@@ -108,3 +169,5 @@ export const useJuego = create<EstadoJuego>()((set, get) => ({
     }
   },
 }))
+
+export { fraseConfirma, fraseFinal }

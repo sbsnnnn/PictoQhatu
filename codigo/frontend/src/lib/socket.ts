@@ -11,7 +11,7 @@ export interface Conexion {
 
 type Join = Extract<MensajeCliente, { type: 'join' }>
 
-const CLAVE_TOKEN = 'pictoqhatu.seat_token'
+const CLAVE_TOKEN = 'pictococina.seat_token'
 
 export const leerToken = () => {
   try {

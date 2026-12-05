@@ -65,6 +65,7 @@ class Join(_Mensaje):
     alias: str = Field(default="", max_length=20)   # opcional: el nombre no es obligatorio
     avatar: str                 # id de un ingrediente
     seat_token: str | None = None
+    modo: Literal["A", "B"] = "A"   # A: yo pido (pedir y luego preparar) · B: yo cocino (juntar y preparar)
 
 
 class Tap(_Mensaje):
@@ -100,9 +101,11 @@ class Round(_Mensaje):
     seat: Seat
     phase: Fase
     turn: int                   # turno del tramo actual (0..29)
-    prompt: list[Picto]         # F1 [QUIERO, ?] | F2 [PONER, PAN] | F3 [PREPARAR, plato]
+    prompt: list[Picto]         # F1 pedir [QUIERO, ?] | F1 juntar [PAN, POLLO, ...] (la receta, en orden A*)
+    #                             | F2 [PONER, PAN] | F3 [PREPARAR, plato]
     options: list[Option]
-    hint: Hint | None = None
+    hint: Hint | None = None    # la ayuda nueva de esta ronda
+    pistas: list[Hint] = []     # ayudas anteriores del mismo paso que siguen activas (no se borran)
 
 
 class Feedback(_Mensaje):
@@ -113,7 +116,7 @@ class Feedback(_Mensaje):
 
 
 class Confirm(_Mensaje):
-    """[¿QUIERES] + [PLATO]? al cerrar el Modo A; se responde con Answer."""
+    """[¿QUIERES] + [PLATO]? al cerrar el pedido; se responde con Answer. Con SÍ se prepara ese plato."""
     type: Literal["confirm"] = "confirm"
     prompt: list[Picto]
 
@@ -121,7 +124,8 @@ class Confirm(_Mensaje):
 class RoleSwap(_Mensaje):
     type: Literal["role_swap"] = "role_swap"
     seat: Seat                  # asiento nuevo del jugador
-    order: list[Picto]          # lo que pide la IA clienta: [QUIERO, plato del Modo B]
+    # El plato confirmado o el que pidió la clienta: [QUIERO, plato].
+    order: list[Picto]
 
 
 class PhaseChange(_Mensaje):
