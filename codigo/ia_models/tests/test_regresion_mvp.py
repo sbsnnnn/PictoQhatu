@@ -24,7 +24,9 @@ REF = Path(__file__).parent / "referencia"
 # (CORTAR PAN en el sándwich, CORTAR PALTA en la ensalada...), pero esta prueba compara con el MVP
 # original, así que corre con sus recetas y sus distractoras (la acción más común del plato).
 PASOS_HITO1 = {
-    "ensalada_frutas": [("CORTAR", "manzana"), ("CORTAR", "platano"), ("CORTAR", "naranja"), ("MEZCLAR", None)],
+    "ensalada_frutas": [
+        ("CORTAR", "manzana"), ("CORTAR", "platano"), ("CORTAR", "naranja"), ("MEZCLAR", None),
+    ],
     "arroz_con_pollo": [("PONER", "arroz"), ("PONER", "pollo"), ("PONER", "zanahoria"), ("MEZCLAR", None)],
     "sandwich": [("PONER", "pan"), ("PONER", "pollo"), ("PONER", "lechuga"), ("PONER", "tomate")],
     "ensalada": [("CORTAR", "lechuga"), ("CORTAR", "tomate"), ("CORTAR", "zanahoria"), ("PONER", "palta")],

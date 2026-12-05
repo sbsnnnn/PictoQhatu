@@ -43,14 +43,15 @@ class Tramo(NamedTuple):
 
 
 # pedir:    el jugador elige libre los ingredientes (sin ayudas); ID3 deduce el plato y se confirma con SÍ/NO
-# preparar: Pica le enseña a preparar el plato confirmado paso a paso (Fase 2) y luego lo hace sin guía (Fase 3)
+# preparar: Pica enseña a preparar el plato confirmado paso a paso (fase 2)
+# y el jugador lo prepara sin guía (fase 3).
 # cocinar:  junta los ingredientes del plato en el orden que da la IA (Fase 1 con plato conocido, orden A*),
 #           lo prepara con guía (Fase 2) y luego sin guía (Fase 3, A*)
 # En la preparación y al juntar, AYUDA está siempre disponible.
 PEDIR = Tramo("pedir", "cliente", 1, 1)
 PREPARAR = Tramo("preparar", "vendedor", 2, 3)
 COCINAR = Tramo("cocinar", "vendedor", 1, 3)
-# A: Yo pido · B: Yo cocino. El plato que se prepara es siempre el pedido: el confirmado (A) o el de la clienta (B)
+# A: Yo pido · B: Yo cocino. Se prepara el plato confirmado (A) o el que pidió la clienta (B).
 MODOS = {"A": [PEDIR, PREPARAR], "B": [COCINAR]}
 MAX_MS = 600_000
 HUECO = Picto(id="?", label="?", img="")        # casilla vacía de [QUIERO] + [ ? ]
@@ -102,7 +103,7 @@ class GameSession:
         self.ronda = None
         self.a = 0
         self.previas = []                # ayudas anteriores de este paso que siguen activas en la ronda
-        self.pistas = []                 # ayudas que quedan para el próximo turno del mismo paso (tras un error)
+        self.pistas = []                 # ayudas activas para el próximo turno tras un error
         self.ayudas_turno = 0            # toques de AYUDA en el turno actual
         self.a_inicial = 0               # ayuda que eligió el agente al empezar el turno
         self.ultimo = None               # último Round / Confirm / GameOver (reconexión)
@@ -122,7 +123,7 @@ class GameSession:
         return self.tramo_actual.seat
 
     def _entrar_cocina(self, plato):
-        """Empieza el tramo de cocina con `plato`: juntar ingredientes (cocinar) o preparar guiado (aprender)."""
+        """Empieza juntando ingredientes (cocinar) o preparando con guía (aprender)."""
         self.env = EntornoPictoCocina.para_plato(self.rng, plato, self.tramo_actual.desde)
         self.pistas = []
         self.swap = RoleSwap(seat=self.seat, order=[picto("QUIERO"), picto(plato)])
@@ -169,7 +170,7 @@ class GameSession:
         # Cada ayuda dada en el turno cuenta (estado h y resumen); paso() ya cuenta la última
         self.env.sumar_ayudas(self.ayudas_turno + bool(self.a_inicial) - bool(self.a))
         _, info = self.env.paso(self.ronda, self.a, ids.index(opcion), ms / 1000)
-        # Acierto: el paso cambia y las ayudas se apagan. Error: las ayudas de este paso siguen en el próximo turno
+        # Con acierto cambia el paso y se borran las ayudas. Con error se conservan.
         # (repetir no queda: no es una pista que se vea)
         activas = self.previas + [self.a]
         self.pistas = [] if info["acierto"] else list(dict.fromkeys(a for a in activas if a not in (0, 1)))
@@ -206,7 +207,8 @@ class GameSession:
     # --------------------------------------------------------------
     def _ayudas_mas_fuertes(self, previas):
         """Las ayudas más fuertes que todas las `previas`, de mejor a peor según Q[s] (empate: la más suave).
-        Sin tabla Q (regla fija), de la más suave a la más fuerte. Si ya se mostró la respuesta (a4), se repite a4."""
+        Sin tabla Q (regla fija), sube de la más suave a la más fuerte. Repite a4 al llegar al final.
+        """
         tope = max((FUERZA[a] for a in previas), default=-1)
         candidatas = [a for a in range(1, 6) if FUERZA[a] > tope] or [4]
         q = getattr(self.agente, "q", None)
@@ -244,7 +246,7 @@ class GameSession:
     # --------------------------------------------------------------
     def _prompt(self):
         env = self.env
-        if env.f == 1 and env.reunir:                # la lista de lo que hay que juntar, en el orden de la receta
+        if env.f == 1 and env.reunir:  # ingredientes en el orden de la receta
             return [picto(x) for x in orden_ingredientes(env.d)]
         if env.f == 1:
             return [picto("QUIERO"), HUECO]

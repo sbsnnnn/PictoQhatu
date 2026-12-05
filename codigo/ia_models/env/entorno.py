@@ -67,7 +67,7 @@ def indice_estado(s):
 
 
 def orden_ingredientes(plato):
-    """Ingredientes del plato en el orden en que los usa la receta (plan A*): así se juntan antes de cocinar."""
+    """Devuelve los ingredientes en el orden de la receta según A*."""
     pasos = PLATOS[plato]["pasos"]
     orden = [pasos[i][1] for i in astar_plan(plato) if pasos[i][1] is not None]
     orden += [x for x in PLATOS[plato]["ingredientes"] if x not in orden]
@@ -191,9 +191,10 @@ class EntornoPictoCocina:
                 "compatibles": C, "ranking": ranking}
 
     def _ronda_reunir(self):
-        """Fase 1 con el plato ya decidido: el jugador junta los ingredientes de la receta en el orden que da la
-        IA (el orden en que la receta los usa según A*). En pantalla está el que toca y tres distractores que no
-        son del plato, parecidos (mismo color o categoría); los otros ingredientes del plato no aparecen todavía."""
+        """Fase 1 con el plato decidido: el jugador junta los ingredientes en el orden de A*.
+
+        La ronda ofrece el ingrediente que toca y tres ajenos al plato, parecidos en color o categoría.
+        """
         faltan = [x for x in orden_ingredientes(self.d) if x not in self.I]
         sugerido = faltan[0]
         ajenos = [x for x in INGREDIENTES if x not in PLATOS[self.d]["ingredientes"]]
@@ -311,7 +312,7 @@ class EntornoPictoCocina:
                                         f'G categoría = {ganancias["categoria"]:.3f})')
 
     def sumar_ayudas(self, n):
-        """Ayudas extra pedidas con el botón AYUDA en el mismo turno: cuentan para h (estado) y para el resumen."""
+        """Cuenta las ayudas solicitadas en el mismo turno para el estado y el resumen."""
         self.h += n
         self.ayudas += n
 

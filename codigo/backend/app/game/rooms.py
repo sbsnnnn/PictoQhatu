@@ -33,7 +33,11 @@ class RoomManager:
             sala = Sala(GameSession(self.agente, random.Random(), modo), str(uuid.uuid4()))
             self.salas[sala_id] = sala
             pedido = [sala.sesion.swap] if sala.sesion.swap else []   # modo B solo: la clienta pide primero
-            return sala, [Joined(seat=sala.sesion.seat, seat_token=sala.token), *pedido, *sala.sesion.start_round()]
+            return sala, [
+                Joined(seat=sala.sesion.seat, seat_token=sala.token),
+                *pedido,
+                *sala.sesion.start_round(),
+            ]
         if token != sala.token:
             raise SalaOcupada
         pedido = [sala.sesion.swap] if sala.sesion.swap else []       # en el Modo B, qué pidió la IA

@@ -124,7 +124,8 @@ class Confirm(_Mensaje):
 class RoleSwap(_Mensaje):
     type: Literal["role_swap"] = "role_swap"
     seat: Seat                  # asiento nuevo del jugador
-    order: list[Picto]          # el plato que se va a preparar: [QUIERO, plato] (el confirmado o el de la clienta)
+    # El plato confirmado o el que pidió la clienta: [QUIERO, plato].
+    order: list[Picto]
 
 
 class PhaseChange(_Mensaje):
