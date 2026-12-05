@@ -16,6 +16,7 @@ import { fraseAcierto, fraseAyuda, fraseCarta, fraseConfirma, fraseError, fraseR
 import { useAjustes } from '../../lib/ajustes'
 import { useHabla } from '../../lib/habla'
 import { useInactividad, useToques } from '../../lib/inactividad'
+import { PLATOS } from '../../lib/recetas'
 import type { Hint, MensajeCliente, Option, Round } from '../../lib/protocol'
 import { sonarAcierto, sonarCaida, sonarCasi, sonarLogro } from '../../lib/sonido'
 import { decir, textoFrase } from '../../lib/tts'
@@ -46,6 +47,8 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
   const canasta = useJuego((s) => s.canasta)
   const plato = useJuego((s) => s.plato)
   const modo = useJuego((s) => s.modo)
+  const vista = useJuego((s) => s.vista)
+  const entendiendo = round?.etapa === 'entender'
   const habla = useHabla()
   const reducir = useReducedMotion() ?? false
 
@@ -95,10 +98,12 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
       }
       const s = useJuego.getState()
       const hechos = round.phase === 1 ? s.canasta.length : s.plato.length
-      const turno = `${round.phase}-${round.turn}`
+      const turno = `${s.vista?.pedido ?? 0}-${round.etapa ?? round.phase}-${round.turn}`
       // Misma pregunta del turno = el jugador tocó AYUDA: se va directo a la ayuda nueva, sin repetir la pregunta
       const esAyuda = preguntaTurno.current.turno === turno
-      const pregunta = esAyuda ? preguntaTurno.current.texto : fraseRonda(round.prompt, round.phase, hechos, s.platoId, round.seat)
+      const pregunta = esAyuda ? preguntaTurno.current.texto : round.etapa === 'entender'
+        ? `Quiero ${round.prompt.slice(1).map((p) => p.label.toLowerCase()).join(', ')}. ¿Qué plato es?`
+        : fraseRonda(round.prompt, round.phase, hechos, s.platoId, round.seat)
       preguntaTurno.current = { turno, texto: pregunta }
       const hint = round.hint
       // "Te lo digo otra vez" solo si ya lo había oído (tocó AYUDA o se equivocó); si no, se dice la pregunta y ya
@@ -136,7 +141,7 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
       const pista = (round.pistas ?? []).find((h) => h.kind === 'atributo')?.attribute
       const recordar = pista ? fraseRecordar(pista) : ''
       if (hint && hint.kind !== 'repetir' && hint.kind !== 'atributo') await decir(`${recordar} ${fraseAyuda(hint, round.prompt, round.options, round.phase, s.platoId)}`.trim())
-      else if (hint?.kind === 'atributo') await decir(fraseAyuda(hint, round.prompt, round.options, round.phase, s.platoId))
+      else if (hint?.kind === 'atributo') await decir(hint.attribute ? fraseAyuda(hint, round.prompt, round.options, round.phase, s.platoId) : hint.speech)
       else if (recordar) await decir(recordar)
       if (vigente) finVoz.current = performance.now()
     })()
@@ -216,22 +221,24 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
   }
 
   // Quién habla: en "Yo cocino" la clienta pide y guía; en "Yo pido" el niño fue el cliente: Pica le enseña en la cocina
-  const ia = seat === 'vendedor' && modo === 'B' ? 'cliente' : 'cocinera'
+  const ia = seat === 'vendedor' && (modo === 'B' || vista) ? 'cliente' : 'cocinera'
   const animo: Animo = banner || (feedback?.ok ?? false) ? 'feliz' : feedback ? 'pensando' : 'neutral'
   // Fase 1 (pedir o juntar): lo elegido queda en la mesa de madera. Fases 2 y 3: la escena del plato
   const enMesa = phase === 1
-  const juntando = enMesa && seat === 'vendedor'
+  const juntando = enMesa && seat === 'vendedor' && !entendiendo
   // Al pedir, el niño elige libre: no hay botón AYUDA (en todo lo demás está siempre)
   const pidiendo = enMesa && seat === 'cliente'
   const hechos = enMesa ? canasta.length : plato.length
   const todas = enMesa ? canasta : plato
   const mesaPlato = enMesa ? null : platoId
   // Mientras la pieza vuela desde la carta, la mesa todavía no la muestra
-  const destino = !reducir && feedback?.ok && feedback.option_id && aterrizo !== feedback ? destinoVuelo(mesaPlato, todas) : null
+  const destino = !entendiendo && !reducir && feedback?.ok && feedback.option_id && aterrizo !== feedback ? destinoVuelo(mesaPlato, todas) : null
   const piezas = destino ? todas.slice(0, -1) : todas
   const ultima = todas[todas.length - 1]
   const ayudas = !feedback ? ayudasActivas(round) : []
   const pistaAtributo = ayudas.find((h) => h.kind === 'atributo' && h.attribute)
+  const pistaPedido = entendiendo ? ayudas.find((h) => h.kind === 'atributo')?.speech : null
+  const pasosPlato = (platoId ? PLATOS[platoId]?.pasos.length : null) ?? 4
   const repetir = () => decir(habla.texto || textoFrase(round?.prompt ?? []))
 
   // Mano guía, en orden de prioridad:
@@ -254,7 +261,8 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
 
   return (
     <div className="fondo-cocina relative flex h-dvh flex-col overflow-hidden">
-      <Encabezado seat={seat} fase={phase} hechos={hechos} total={juntando && round ? round.prompt.length : 4} />
+      <Encabezado seat={seat} fase={phase} titulo={entendiendo ? 'Leo el pedido' : undefined}
+        hechos={entendiendo ? 0 : hechos} total={entendiendo ? 1 : juntando && round ? round.prompt.length : enMesa ? 4 : pasosPlato} />
 
       <main className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-2 pb-1 ancho:grid ancho:grid-cols-[minmax(12rem,min(21rem,23vw))_minmax(0,1fr)_minmax(14rem,min(27rem,27vw))] ancho:grid-rows-[minmax(0,1fr)] ancho:gap-5 sm:px-6 sm:pt-3">
         {/* Personaje y globo de diálogo */}
@@ -264,7 +272,12 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
             <p className="text-center text-[1.15rem] leading-snug font-bold sm:text-2xl bajo:text-base ancho:text-xl ancho:bajo:text-base">{habla.texto || textoFrase(round?.prompt ?? [])}</p>
             {round && !feedback && (
               <div className="mt-1.5 flex items-center justify-center gap-2 sm:mt-3">
-                {juntando ? (
+                {entendiendo ? (
+                  <div className="grid gap-1">
+                    <FrasePictos pictos={round.prompt.slice(0, 3)} tamano="w-12" reducir={reducir} />
+                    {round.prompt.length > 3 && <FrasePictos pictos={round.prompt.slice(3)} tamano="w-12" reducir={reducir} />}
+                  </div>
+                ) : juntando ? (
                   // La lista ocupa todo el globo (el botón grande de abajo ya repite la frase)
                   <ListaPictos pictos={round.prompt} hechos={canasta.map((p) => p.ing ?? '')} tamano="w-14 sm:w-[4.6rem] bajo:w-12 ancho:w-12 ancho:bajo:w-10" reducir={reducir} />
                 ) : (
@@ -278,6 +291,7 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
               </div>
             )}
             {pistaAtributo && <ChipPista hint={pistaAtributo} />}
+            {pistaPedido && <p className="mt-2 rounded-xl bg-acento-claro p-2 text-center font-bold">{pistaPedido}</p>}
           </Globo>
         </section>
 
@@ -298,7 +312,7 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
           <Mesa
             plato={mesaPlato}
             piezas={piezas}
-            completo={!enMesa && piezas.length >= 4}
+            completo={!enMesa && piezas.length >= pasosPlato}
             reducir={reducir}
             className="h-[22dvh] max-h-[15rem] w-full bajo:h-[17dvh] ancho:h-auto ancho:max-h-[24rem]"
           />

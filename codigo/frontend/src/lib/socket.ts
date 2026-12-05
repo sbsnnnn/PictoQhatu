@@ -1,6 +1,7 @@
 // Conexión al WebSocket /ws/{sala} con reconexión por seat_token. Con ?mock=1 usa el servidor simulado.
 import { useCallback, useEffect, useRef } from 'react'
 import { useJuego } from '../features/juego/store'
+import { crearMockCoop } from './mockCooperativo'
 import { crearMock } from './mockServidor'
 import { CIERRE_REEMPLAZADA, CIERRE_SALA_OCUPADA, type MensajeCliente, type MensajeServidor } from './protocol'
 
@@ -13,16 +14,16 @@ type Join = Extract<MensajeCliente, { type: 'join' }>
 
 const CLAVE_TOKEN = 'pictococina.seat_token'
 
-export const leerToken = () => {
+export const leerToken = (salaCoop?: string) => {
   try {
-    return sessionStorage.getItem(CLAVE_TOKEN)
+    return sessionStorage.getItem(salaCoop ? `${CLAVE_TOKEN}.${salaCoop}` : CLAVE_TOKEN)
   } catch {
     return null
   }
 }
-const guardarToken = (t: string) => {
+const guardarToken = (t: string, salaCoop?: string) => {
   try {
-    sessionStorage.setItem(CLAVE_TOKEN, t)
+    sessionStorage.setItem(salaCoop ? `${CLAVE_TOKEN}.${salaCoop}` : CLAVE_TOKEN, t)
   } catch {
     /* sin almacenamiento: no habrá reconexión tras recargar, pero se puede jugar */
   }
@@ -36,6 +37,7 @@ export function nuevaPartida() {
     /* sin almacenamiento: igual se recarga */
   }
   const url = new URL(location.href)
+  url.searchParams.delete('cooperativa')
   url.searchParams.delete('sala') // una sala fijada en la URL volvería a la misma
   location.replace(url)
 }
@@ -93,23 +95,31 @@ function conectarWs(sala: string, alRecibir: (m: MensajeServidor) => void, alAbr
   }
 }
 
-export function useGameSocket(sala: string) {
+export function useGameSocket(sala: string, cooperativa: boolean) {
   const conexion = useRef<Conexion | null>(null)
   const ultimoJoin = useRef<Join | null>(null)
 
   useEffect(() => {
+    const salaCoop = cooperativa ? sala : undefined
     const recibir = (m: MensajeServidor) => {
-      if (m.type === 'joined') guardarToken(m.seat_token)
+      if (m.type === 'joined') guardarToken(m.seat_token, salaCoop)
       useJuego.getState().recibir(m)
     }
     // Al reconectar se repite el join con el token: el servidor reenvía el último round
     const alAbrir = () => {
-      if (ultimoJoin.current) c.enviar({ ...ultimoJoin.current, seat_token: leerToken() })
+      if (ultimoJoin.current) c.enviar({ ...ultimoJoin.current, seat_token: leerToken(salaCoop) })
     }
-    const c = usarMock() ? crearMock(recibir) : conectarWs(sala, recibir, alAbrir)
+    const c = usarMock()
+      ? cooperativa ? crearMockCoop(sala, recibir) : crearMock(recibir)
+      : conectarWs(sala, recibir, alAbrir)
     conexion.current = c
+    if (cooperativa) {
+      const join: Join = { type: 'join', modo: 'C', alias: '', avatar: 'manzana', seat_token: leerToken(salaCoop) }
+      ultimoJoin.current = join
+      c.enviar(join)
+    }
     return () => c.cerrar()
-  }, [sala])
+  }, [sala, cooperativa])
 
   const enviar = useCallback((m: MensajeCliente) => {
     if (m.type === 'join') ultimoJoin.current = m

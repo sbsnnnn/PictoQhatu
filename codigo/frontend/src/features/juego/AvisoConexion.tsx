@@ -6,8 +6,10 @@ const TEXTO = {
   ocupada: { titulo: 'Esta sala ya tiene un jugador', detalle: 'Empieza una partida nueva para jugar.' },
 } as const
 
-export function AvisoConexion({ motivo }: { motivo: 'reemplazada' | 'ocupada' }) {
-  const t = TEXTO[motivo]
+export function AvisoConexion({ motivo, cooperativa = false }: { cooperativa?: boolean; motivo: 'reemplazada' | 'ocupada' }) {
+  const t = cooperativa && motivo === 'ocupada'
+    ? { titulo: 'La sala no está disponible', detalle: 'Revisa el código o crea una sala nueva.' }
+    : TEXTO[motivo]
   return (
     <div className="fondo-cocina grid h-dvh place-items-center p-6">
       <div className="flex max-w-lg flex-col items-center gap-4 rounded-tarjeta border-4 border-borde bg-superficie p-6 text-center shadow-suave">

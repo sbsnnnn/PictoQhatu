@@ -21,7 +21,7 @@ export function Progreso({ hechos, total = 4 }: { hechos: number; total?: number
   )
 }
 
-export function Encabezado({ seat, fase, hechos, total = 4 }: { seat: 'cliente' | 'vendedor'; fase: number; hechos: number; total?: number }) {
+export function Encabezado({ seat, fase, hechos, total = 4, titulo }: { titulo?: string; seat: 'cliente' | 'vendedor'; fase: number; hechos: number; total?: number }) {
   const pide = seat === 'cliente'
   // Sin género ("solo/sola"): "sin guía" (AYUDA sigue disponible)
   const etiqueta = pide ? 'Yo pido' : fase === 1 ? 'Yo junto' : fase === 3 ? 'Sin guía' : 'Yo cocino'
@@ -31,7 +31,7 @@ export function Encabezado({ seat, fase, hechos, total = 4 }: { seat: 'cliente' 
         <span className="grid size-9 place-items-center rounded-full bg-primario-claro p-1 sm:size-12">
           <ArteSvg id={pide ? 'QUIERO' : 'PREPARAR'} className="size-full" />
         </span>
-        <span className="whitespace-nowrap font-titulo text-base font-black sm:text-2xl">{etiqueta}</span>
+        <span className="whitespace-nowrap font-titulo text-base font-black sm:text-2xl">{titulo ?? etiqueta}</span>
       </div>
       <Progreso hechos={hechos} total={total} />
       <BotonAjustes conSalir />
