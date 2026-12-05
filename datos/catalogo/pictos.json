@@ -5,91 +5,104 @@
       "categoria": "cereal",
       "color": "marrón",
       "arasaac_id": 2494,
-      "img": "/pictos/pan.png"
+      "img": "/pictos/pan.png",
+      "accion": "CORTAR"
     },
     "pollo": {
       "etiqueta": "POLLO",
       "categoria": "proteína",
       "color": "marrón",
       "arasaac_id": 4952,
-      "img": "/pictos/pollo.png"
+      "img": "/pictos/pollo.png",
+      "accion": "PONER"
     },
     "lechuga": {
       "etiqueta": "LECHUGA",
       "categoria": "verdura",
       "color": "verde",
       "arasaac_id": 2446,
-      "img": "/pictos/lechuga.png"
+      "img": "/pictos/lechuga.png",
+      "accion": "CORTAR"
     },
     "tomate": {
       "etiqueta": "TOMATE",
       "categoria": "verdura",
       "color": "rojo",
       "arasaac_id": 2594,
-      "img": "/pictos/tomate.png"
+      "img": "/pictos/tomate.png",
+      "accion": "CORTAR"
     },
     "zanahoria": {
       "etiqueta": "ZANAHORIA",
       "categoria": "verdura",
       "color": "naranja",
       "arasaac_id": 2619,
-      "img": "/pictos/zanahoria.png"
+      "img": "/pictos/zanahoria.png",
+      "accion": "CORTAR"
     },
     "palta": {
       "etiqueta": "PALTA",
       "categoria": "fruta",
       "color": "verde",
       "arasaac_id": 8009,
-      "img": "/pictos/palta.png"
+      "img": "/pictos/palta.png",
+      "accion": "CORTAR"
     },
     "manzana": {
       "etiqueta": "MANZANA",
       "categoria": "fruta",
       "color": "rojo",
       "arasaac_id": 2462,
-      "img": "/pictos/manzana.png"
+      "img": "/pictos/manzana.png",
+      "accion": "CORTAR"
     },
     "platano": {
       "etiqueta": "PLÁTANO",
       "categoria": "fruta",
       "color": "amarillo",
       "arasaac_id": 2530,
-      "img": "/pictos/platano.png"
+      "img": "/pictos/platano.png",
+      "accion": "CORTAR"
     },
     "naranja": {
       "etiqueta": "NARANJA",
       "categoria": "fruta",
       "color": "naranja",
       "arasaac_id": 2483,
-      "img": "/pictos/naranja.png"
+      "img": "/pictos/naranja.png",
+      "accion": "CORTAR"
     },
     "huevo": {
       "etiqueta": "HUEVO",
       "categoria": "proteína",
       "color": "blanco",
       "arasaac_id": 2427,
-      "img": "/pictos/huevo.png"
+      "img": "/pictos/huevo.png",
+      "accion": "PONER"
     },
     "leche": {
       "etiqueta": "LECHE",
       "categoria": "lácteo",
       "color": "blanco",
       "arasaac_id": 2445,
-      "img": "/pictos/leche.png"
+      "img": "/pictos/leche.png",
+      "accion": "PONER"
     },
     "queso": {
       "etiqueta": "QUESO",
       "categoria": "lácteo",
       "color": "amarillo",
       "arasaac_id": 2541,
-      "img": "/pictos/queso.png"
+      "img": "/pictos/queso.png",
+      "accion": "CORTAR"
     },
     "arroz": {
       "etiqueta": "ARROZ",
       "categoria": "cereal",
       "color": "blanco",
       "arasaac_id": 39387,
-      "img": "/pictos/arroz.png"
+      "img": "/pictos/arroz.png",
+      "accion": "PONER"
     }
   },
   "acciones": {
