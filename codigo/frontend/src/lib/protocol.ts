@@ -7,6 +7,7 @@ export type Seat = 'cliente' | 'vendedor'
 export const CIERRE_SALA_OCUPADA = 4002 // otro jugador ya tiene la sala (no 1008: un proxy también lo usa)
 export const CIERRE_REEMPLAZADA = 4001 // el mismo asiento se abrió en otra pestaña o dispositivo
 export type Fase = 1 | 2 | 3
+export type Etapa = 'pedir' | 'entender' | 'confirmar' | 'cocinar'
 
 // ---------------- Tipos compartidos ----------------
 export interface Picto {
@@ -35,17 +36,25 @@ export interface Hint {
   attribute: Atributo | null
 }
 
-export interface Summary {
+export interface Contadores {
   turnos: number
   ayudas: number
   errores: number
+}
+
+export interface CodigoSala {
+  sala: string
+  codigo: Picto[]
+}
+
+export interface Summary extends Contadores {
   plato: Picto
   solucion: Option[] // solo si victory=false
 }
 
 // ---------------- Cliente -> servidor ----------------
 export type MensajeCliente =
-  | { type: 'join'; alias: string; avatar: string; seat_token: string | null; modo?: 'A' | 'B' }
+  | { type: 'join'; alias: string; avatar: string; seat_token: string | null; modo?: 'A' | 'B' | 'C' }
   | { type: 'tap'; option_id: string; ms: number }
   | { type: 'help' }
   | { type: 'answer'; value: 'SI' | 'NO' }
@@ -61,13 +70,18 @@ export type MensajeServidor =
       prompt: Picto[]
       options: Option[]
       hint: Hint | null // la ayuda nueva de esta ronda
+      etapa?: Etapa | null
       pistas?: Hint[] // ayudas anteriores del mismo paso que siguen activas (no se borran)
     }
   | { type: 'feedback'; ok: boolean; npc: Picto[]; option_id: string | null }
   | { type: 'confirm'; prompt: Picto[] }
   | { type: 'role_swap'; seat: Seat; order: Picto[] } // order: lo que pide la IA clienta [QUIERO, plato]
   | { type: 'phase_change'; phase: Fase }
-  | { type: 'game_over'; victory: boolean; summary: Summary }
+  | { type: 'game_over'; victory: boolean; summary: Summary; jugadores?: Record<'1' | '2', Contadores> | null }
+  | ({ type: 'lobby'; presentes: number } & CodigoSala)
+  | { type: 'vista'; seat: Seat; turno: Seat; etapa: Etapa; phase: Fase; plato: Picto | null; piezas: Option[]; pedido: number }
+  | { type: 'partner'; option_id: string; ok: boolean; pieza: Option | null }
   | { type: 'error'; message: string }
 
+export type VistaSala = Extract<MensajeServidor, { type: 'vista' }>
 export type Round = Extract<MensajeServidor, { type: 'round' }>
