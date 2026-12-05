@@ -13,7 +13,7 @@ Inteligencia Artificial, UPC, ciclo 2026-20, Grupo 4.
   - **A · Yo pido**: el jugador elige ingredientes con libertad (a0 fijo) e ID3 identifica el plato. Tras [SÍ], Pica guía la preparación del mismo plato y después el jugador lo arma sin guía. Con [NO], vuelve a pedir.
   - **B · Yo cocino**: la IA clienta pide un plato del banco. El jugador junta los ingredientes según A*, prepara el pedido con guía y lo vuelve a armar sin guía.
   - Al juntar y preparar, las ayudas adaptativas se acumulan hasta acertar el paso.
-- **Modo cooperativo (Hito 3, solo si el modo solitario está terminado):** dos jugadores online en una sala; los roles rotan en cada pedido; la IA ocupa el asiento vacío y adapta la ayuda a cada jugador por separado. El código de sala son 3 pictogramas, no texto.
+- **Modo cooperativo · Con un amigo:** dos personas completan dos pedidos y rotan los roles entre ellos. El código de entrada son tres pictogramas de un banco de seis. Mientras ambas personas estén presentes, la IA guía y retroalimenta. Si una falta durante 60 s, la IA ocupa el asiento hasta que vuelva.
 
 ### Hitos
 | Hito | Fecha | Entregable |
@@ -52,7 +52,7 @@ Navegador (React+TS)  ⇄ WebSocket/REST ⇄  backend (FastAPI)  →  ia_models 
 Reglas:
 1. **`ia_models` no importa FastAPI, Pydantic ni nada del backend.** El backend depende de `ia_models` y nunca al revés. El Experimento A y el entrenamiento deben correr sin servidor.
 2. **El servidor es autoritativo.** El front solo envía intenciones (`tap`, `help`, `answer`). El backend ejecuta `entorno.paso()`, el agente decide la ayuda y se emite el resultado. El front nunca calcula aciertos.
-3. **Un solo protocolo para solitario y cooperativo:** solitario = sala con 1 humano + IA.
+3. **Un solo protocolo para solitario y cooperativo:** A y B son salas solitarias. C usa dos tokens, un turno autoritativo y contadores por jugador. Las salas vacías caducan en memoria.
 4. **La tabla Q es de solo lectura en runtime** (se carga `datos/modelos/tabla_q.npy` al iniciar). No se aprende en vivo. Las transiciones se registran de forma anónima para reentrenar offline (ciclo CRISP-DM).
 5. **Una sola unidad de despliegue:** FastAPI sirve el build de `frontend/dist`. Nada de microservicios, Redis ni colas. Las salas viven en memoria (un proceso).
 6. Los escenarios (platos) y el catálogo viven en **JSON en `datos/`**, no en código, para que un educador pueda agregar platos.
@@ -142,7 +142,7 @@ La fuente de verdad es `backend/app/game/protocol.py` (espejo: `frontend/src/lib
 
 Cliente → servidor:
 ```jsonc
-{"type": "join", "seat_token": null, "alias": "Ana", "avatar": "manzana", "modo": "A"}  // A = Yo pido, B = Yo cocino
+{"type": "join", "seat_token": null, "alias": "Ana", "avatar": "manzana", "modo": "A"}  // A = Yo pido, B = Yo cocino, C = Con un amigo
 {"type": "tap", "option_id": "pan", "ms": 3400}  // id, no índice: a3 cambia las opciones en vuelo
 {"type": "help"}                                 // botón [AYUDA]: el agente elige la mejor ayuda a1–a5
 {"type": "answer", "value": "SI"}                // confirmaciones [SÍ]/[NO]
@@ -161,7 +161,10 @@ Servidor → cliente(s):
 ```
 - Las acciones del agente a0–a5 viajan como datos en `hint` (a0 = `hint: null`). El front solo las dibuja: a1 = volver a decir el `prompt`, a2 = resaltar `target`, a3 = las `options` ya llegan filtradas, a4 = mostrar la respuesta `target`, a5 = decir `speech` (pista de atributo).
 - `pistas` conserva las ayudas anteriores del paso. En A, `confirm` antecede la preparación del plato aceptado. En B, `role_swap` anuncia el plato de la clienta y el jugador empieza juntando ingredientes. El límite es de 30 turnos por tramo.
-- **Reconexión:** las tablets se suspenden. Al reconectar con `seat_token`, el servidor reenvía el último `round`.
+- `POST /api/salas` devuelve `sala` y los tres pictogramas de `codigo`; `GET /api/catalogo` incluye el banco `codigo_sala`.
+- En C, el servidor emite `lobby` hasta reunir la pareja. `vista` sincroniza el asiento, turno, pedido, fase y piezas de la mesa. `round` y `confirm` llegan al asiento activo; `partner` muestra al otro asiento la jugada. `role_swap` rota los roles y `game_over.jugadores` resume los turnos, ayudas y errores por asiento.
+- C encadena pedir → entender con ID3 → confirmar → juntar con A* → preparar con guía y sin guía. El paso de entender vive en el backend y sus pistas usan ID3. La tabla Q se reserva para la ayuda adaptativa del entorno de cocina.
+- **Reconexión:** las tablets se suspenden. Al reconectar con `seat_token`, el servidor reenvía la interacción pendiente. En C también reconstruye la mesa y permite recuperar el asiento de la IA.
 
 ## 10. Del simulador al juego interactivo
 
@@ -204,7 +207,8 @@ Las recetas vienen del catálogo. La fase de juntar usa la representación de es
 - [x] Port del MVP, Experimento A y entrenamiento con reporte de métricas.
 - [x] Dos modos solitarios, WebSocket, catálogo ARASAAC y síntesis de voz.
 - [x] Integración de la v7 con escenas animadas y recetas compartidas desde JSON.
-- [ ] Modo cooperativo, pruebas con Kallpa y publicación de los cambios en Render.
+- [x] Modo cooperativo con código pictográfico, rotación, reconexión y suplencia temporal de la IA.
+- [ ] Pruebas con Kallpa y publicación de los cambios en Render.
 
 ## 13. Git: ramas, commits y pull requests
 
