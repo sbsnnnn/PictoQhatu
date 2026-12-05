@@ -77,7 +77,7 @@ export function ListaPictos({ pictos, hechos, tamano = 'w-14', reducir = false }
           <li key={p.id} className={`relative ${tamano}`}>
             <motion.div
               initial={false}
-              animate={{ opacity: listo ? 0.45 : 1, scale: toca && !reducir ? [1, 1.1, 1, 1.1, 1] : 1 }}
+              animate={{ scale: toca && !reducir ? [1, 1.1, 1, 1.1, 1] : 1 }}
               transition={{ duration: 2.2, ease: 'easeInOut' }}
               className={`rounded-2xl p-0.5 ${toca ? 'bg-acento-claro ring-4 ring-acento' : ''}`}
             >

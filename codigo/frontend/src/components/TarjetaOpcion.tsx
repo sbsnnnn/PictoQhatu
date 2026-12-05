@@ -53,7 +53,7 @@ export function TarjetaOpcion({ opcion, estado, reducir, atenuar = false, onToca
       className={`@container relative flex size-full flex-col items-center justify-between gap-1 rounded-tarjeta border-[5px] p-2 shadow-suave select-none sm:p-3 active:translate-y-1 active:shadow-none ${marco}`}
     >
       {principal && principal.id !== '?' && ingrediente && !accion && principal.img && estado === 'normal' && <ChipCAA src={principal.img} />}
-      <span data-arte className="flex min-h-0 w-full flex-1 items-center justify-center">
+      <span data-arte className={`flex min-h-0 w-full flex-1 items-center justify-center ${atenuar ? 'opacity-60' : ''}`}>
         {tieneArte(principal.id) ? (
           <ArteSvg id={principal.id} variante={corte ? 'corte' : 'entero'} className="max-h-full w-[88%] max-w-full" />
         ) : (
@@ -77,7 +77,7 @@ export function TarjetaOpcion({ opcion, estado, reducir, atenuar = false, onToca
  * Con "reducir movimiento" no hay escala, salto ni giro: solo cambian el color, el borde y la opacidad.
  */
 function animar(estado: EstadoCarta, reducir: boolean, atenuar: boolean) {
-  const opacity = atenuar ? 0.55 : 1
+  const opacity = 1
   if (reducir) return { opacity, scale: 1, y: 0, rotate: 0 }
   if (estado === 'leyendo') return { opacity, scale: 1.07, y: [0, -14, -6], rotate: [0, -3, 2, 0] }
   if (estado === 'ok') return { opacity, scale: [1, 1.06, 1], y: 0, rotate: 0 }

@@ -259,14 +259,14 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
       <main className="flex min-h-0 flex-1 flex-col gap-2 px-3 pt-2 pb-1 ancho:grid ancho:grid-cols-[minmax(12rem,min(21rem,23vw))_minmax(0,1fr)_minmax(14rem,min(27rem,27vw))] ancho:grid-rows-[minmax(0,1fr)] ancho:gap-5 sm:px-6 sm:pt-3">
         {/* Personaje y globo de diálogo */}
         <section aria-live="polite" className="flex shrink-0 items-end gap-2 ancho:flex-col ancho:items-stretch ancho:justify-center ancho:gap-3">
-          <Personaje rol={ia} animo={animo} hablando={habla.activa} className="h-24 w-auto shrink-0 bajo:h-20 sm:h-36 ancho:mx-auto ancho:h-[min(32dvh,15rem)]" />
+          <Personaje rol={ia} animo={animo} hablando={habla.activa} className="h-24 w-auto shrink-0 bajo:h-20 sm:h-36 ancho:mx-auto ancho:h-[min(22dvh,12rem)]" />
           <Globo className="min-w-0 flex-1">
-            <p className="text-center text-[1.15rem] leading-snug font-bold bajo:text-base sm:text-2xl">{habla.texto || textoFrase(round?.prompt ?? [])}</p>
+            <p className="text-center text-[1.15rem] leading-snug font-bold sm:text-2xl bajo:text-base ancho:text-xl ancho:bajo:text-base">{habla.texto || textoFrase(round?.prompt ?? [])}</p>
             {round && !feedback && (
               <div className="mt-1.5 flex items-center justify-center gap-2 sm:mt-3">
                 {juntando ? (
                   // La lista ocupa todo el globo (el botón grande de abajo ya repite la frase)
-                  <ListaPictos pictos={round.prompt} hechos={canasta.map((p) => p.ing ?? '')} tamano="w-14 sm:w-[4.6rem] bajo:w-12" reducir={reducir} />
+                  <ListaPictos pictos={round.prompt} hechos={canasta.map((p) => p.ing ?? '')} tamano="w-14 sm:w-[4.6rem] bajo:w-12 ancho:w-12 ancho:bajo:w-10" reducir={reducir} />
                 ) : (
                   <>
                     <FrasePictos pictos={round.prompt} tamano="w-14 bajo:w-12 sm:w-20" resaltar={pedido} reducir={reducir} />
