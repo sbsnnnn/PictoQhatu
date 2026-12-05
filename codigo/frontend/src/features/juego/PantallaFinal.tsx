@@ -10,9 +10,10 @@ import { IconoAltavoz, IconoRepetir } from '../../components/Iconos'
 import { fraseFinal } from '../../lib/dialogo'
 import { useHabla } from '../../lib/habla'
 import { sonarFanfarria } from '../../lib/sonido'
+import { PLATOS } from '../../lib/recetas'
 import { nuevaPartida } from '../../lib/socket'
 import { decir } from '../../lib/tts'
-import { useJuego } from './store'
+import { piezaDe, useJuego } from './store'
 
 /** "1 ayuda", "2 ayudas". */
 const cuenta = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
@@ -25,13 +26,15 @@ export function PantallaFinal() {
   const victory = useJuego((s) => s.victory)
   const summary = useJuego((s) => s.summary)
   const modo = useJuego((s) => s.modo)
+  const jugadores = useJuego((s) => s.jugadores)
+  const vista = useJuego((s) => s.vista)
   const plato = useJuego((s) => s.plato)
   const habla = useHabla()
   const reducir = useReducedMotion() ?? false
   const platoId = summary?.plato.id ?? 'sandwich'
   // Una sola frase por partida: se elige al azar una vez y no cambia aunque la pantalla se vuelva a dibujar
   // (antes se elegía en cada dibujo; como la voz redibuja la pantalla, empezaba otra frase encima de la anterior).
-  const [frase] = useState(() => fraseFinal(victory, platoId, modo))
+  const [frase] = useState(() => victory && jugadores ? "¡Prepararon los dos pedidos en equipo!" : fraseFinal(victory, platoId, modo))
 
   useEffect(() => {
     // Con temporizadores, para que el modo estricto de React (que monta dos veces en desarrollo) no los duplique
@@ -45,8 +48,11 @@ export function PantallaFinal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // En los tres modos se termina preparando el plato: se muestra tal como quedó en la mesa
-  const armado = victory && plato.length >= 4
+  const completo = (PLATOS[platoId]?.pasos.length ?? 4)
+  const piezas = vista && vista.seat !== vista.turno
+    ? vista.piezas.map((o) => piezaDe(o))
+    : plato
+  const armado = victory && piezas.length >= completo
 
   return (
     <div className="fondo-cocina relative flex h-dvh flex-col overflow-hidden">
@@ -62,7 +68,7 @@ export function PantallaFinal() {
           transition={{ type: 'spring', stiffness: 220, damping: 12 }}
           className="text-center font-titulo text-[clamp(2.6rem,8dvh,5.5rem)] leading-none font-black text-primario"
         >
-          {victory ? '¡LO LOGRASTE!' : '¡ASÍ SE HACE!'}
+          {victory ? (jugadores ? '¡LO LOGRARON!' : '¡LO LOGRASTE!') : '¡ASÍ SE HACE!'}
         </motion.h1>
         {victory && <Estrellas />}
       </header>
@@ -73,7 +79,7 @@ export function PantallaFinal() {
           {victory ? (
             <div className="grid min-h-0 w-full flex-1 place-items-center rounded-full">
               {armado ? (
-                <Mesa plato={platoId} piezas={plato} completo reducir={reducir} quieta className="max-h-full w-full max-w-lg" />
+                <Mesa plato={platoId} piezas={piezas} completo reducir={reducir} quieta className="max-h-full w-full max-w-lg" />
               ) : (
                 <motion.div initial={reducir ? false : { scale: 0.3, rotate: -15 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 150, damping: 10 }} className="grid aspect-square h-full max-h-80 place-items-center rounded-full border-4 border-borde/70 bg-fondo2">
                   <ArteSvg id={platoId} className="w-[92%]" titulo={summary?.plato.label} />
@@ -116,7 +122,15 @@ export function PantallaFinal() {
             ESCUCHAR
           </button>
         </div>
-        {summary && (
+        {jugadores ? (
+          <ul className="mt-2 flex flex-wrap justify-center gap-x-5 text-center text-sm text-suave" aria-label="Resumen para el educador">
+            {Object.entries(jugadores).map(([id, c]) => (
+              <li key={id}>
+                Jugador {id} · {cuenta(c.turnos, 'turno', 'turnos')} · {cuenta(c.ayudas, 'ayuda', 'ayudas')} · {cuenta(c.errores, 'error', 'errores')}
+              </li>
+            ))}
+          </ul>
+        ) : summary && (
           <p className="mt-2 text-center text-sm text-suave">
             Para el educador: {cuenta(summary.turnos, 'turno', 'turnos')} · {cuenta(summary.ayudas, 'ayuda', 'ayudas')} · {cuenta(summary.errores, 'error', 'errores')}
           </p>
