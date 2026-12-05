@@ -69,7 +69,7 @@ class Join(_Mensaje):
     alias: str = Field(default="", max_length=20)   # opcional: el nombre no es obligatorio
     avatar: str                 # id de un ingrediente
     seat_token: str | None = None
-    modo: Literal["A", "B", "C"] = "A"   # A: yo pido (pedir y luego preparar) · B: yo cocino (juntar y preparar)
+    modo: Literal["A", "B", "C"] = "A"   # A: yo pido · B: yo cocino · C: con un amigo
 
 
 class Tap(_Mensaje):
