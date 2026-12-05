@@ -24,7 +24,7 @@ export function BotonAjustes({ conSalir = false, className = '' }: { conSalir?: 
         onClick={() => setAbierto((a) => !a)}
         aria-label="Ajustes"
         aria-expanded={abierto}
-        className="grid size-12 place-items-center rounded-full border-4 border-borde/80 bg-superficie text-texto shadow-suave-sm active:translate-y-1 active:shadow-none"
+        className="grid size-16 place-items-center rounded-full border-4 border-borde/80 bg-superficie text-texto shadow-suave-sm active:translate-y-1 active:shadow-none"
       >
         {abierto ? <IconoCruz className="size-6" /> : <IconoEngranaje className="size-7" />}
       </button>

@@ -65,7 +65,7 @@ export function TarjetaOpcion({ opcion, estado, reducir, atenuar = false, onToca
           <ArteSvg id={accion.id} className="size-full" />
         </span>
       )}
-      <span className="w-full px-1 text-center text-[clamp(1rem,9.5cqw,1.9rem)] leading-[1.05] font-bold uppercase">{opcion.label}</span>
+      <span className="w-full px-1 text-center text-[clamp(24px,9.5cqw,1.9rem)] leading-[1.05] font-bold uppercase">{opcion.label}</span>
       <Insignia estado={estado} />
     </motion.button>
   )

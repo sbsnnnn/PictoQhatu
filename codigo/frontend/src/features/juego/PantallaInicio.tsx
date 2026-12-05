@@ -131,6 +131,10 @@ export function PantallaInicio({ enviar }: { enviar: (m: MensajeCliente) => void
         </button>
       </main>
 
+      <footer className="px-3 pb-3 text-center text-sm text-suave">
+        Pictogramas: Sergio Palao ? ARASAAC ? Gobierno de Aragón ? CC BY-NC-SA.
+        Ilustraciones: Noto Emoji (Google) ? Apache 2.0.
+      </footer>
       <ManoGuia objetivos={objetivosMano} visible={verMano} toques={2} />
     </div>
   )

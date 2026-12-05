@@ -270,7 +270,7 @@ export function PantallaJuego({ enviar }: { enviar: (m: MensajeCliente) => void 
                 ) : (
                   <>
                     <FrasePictos pictos={round.prompt} tamano="w-14 bajo:w-12 sm:w-20" resaltar={pedido} reducir={reducir} />
-                    <button type="button" onClick={repetir} aria-label="Escuchar" className="grid size-10 shrink-0 place-items-center rounded-full border-[3px] border-borde bg-acento sm:size-12">
+                    <button type="button" onClick={repetir} aria-label="Escuchar" className="grid size-16 shrink-0 place-items-center rounded-full border-[3px] border-borde bg-acento">
                       <IconoAltavoz className="size-5 sm:size-6" />
                     </button>
                   </>
@@ -441,7 +441,7 @@ function Confirmacion({ platoId, onRespuesta }: { platoId: string; onRespuesta: 
                 ) : null,
               )}
             </ul>
-            <button type="button" onClick={() => decir(pregunta)} aria-label="Escuchar" className="grid size-12 place-items-center rounded-full border-[3px] border-borde bg-acento">
+            <button type="button" onClick={() => decir(pregunta)} aria-label="Escuchar" className="grid size-16 place-items-center rounded-full border-[3px] border-borde bg-acento">
               <IconoAltavoz className="size-6" />
             </button>
           </div>
