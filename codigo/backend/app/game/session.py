@@ -93,7 +93,7 @@ def a_option(op) -> Option:
 
 class GameSession:
 
-    def __init__(self, agente, rng: random.Random, modo: str = "A"):
+    def __init__(self, agente, rng: random.Random, modo: str = "A", *, plato: str | None = None):
         self.agente = agente
         self.rng = rng
         self.tramos = MODOS.get(modo, MODOS["A"])
@@ -112,7 +112,7 @@ class GameSession:
         self._totales = [0, 0, 0]        # turnos, ayudas, errores de los entornos ya cerrados
         self._rng_estado = None
         if self.tramos[0] is not PEDIR:              # modo B solo: la clienta pide un plato al azar
-            self._entrar_cocina(rng.choice(list(PLATOS)))
+            self._entrar_cocina(plato if plato is not None else rng.choice(list(PLATOS)))
 
     @property
     def tramo_actual(self):

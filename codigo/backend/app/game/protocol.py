@@ -14,6 +14,7 @@ Seat = Literal["cliente", "vendedor"]
 CIERRE_SALA_OCUPADA = 4002      # otro jugador ya tiene la sala (no 1008: un proxy también lo usa)
 CIERRE_REEMPLAZADA = 4001       # el mismo asiento se abrió en otra pestaña o dispositivo
 Fase = Literal[1, 2, 3]
+Etapa = Literal["pedir", "entender", "confirmar", "cocinar"]
 
 
 class _Mensaje(BaseModel):
@@ -49,10 +50,13 @@ class Hint(_Mensaje):
     attribute: Atributo | None = None
 
 
-class Summary(_Mensaje):
+class Contadores(_Mensaje):
     turnos: int
     ayudas: int
     errores: int
+
+
+class Summary(Contadores):
     plato: Picto
     solucion: list[Option] = []  # solo si victory=false: se muestra con amabilidad
 
@@ -65,7 +69,7 @@ class Join(_Mensaje):
     alias: str = Field(default="", max_length=20)   # opcional: el nombre no es obligatorio
     avatar: str                 # id de un ingrediente
     seat_token: str | None = None
-    modo: Literal["A", "B"] = "A"   # A: yo pido (pedir y luego preparar) · B: yo cocino (juntar y preparar)
+    modo: Literal["A", "B", "C"] = "A"   # A: yo pido · B: yo cocino · C: con un amigo
 
 
 class Tap(_Mensaje):
@@ -105,6 +109,7 @@ class Round(_Mensaje):
     #                             | F2 [PONER, PAN] | F3 [PREPARAR, plato]
     options: list[Option]
     hint: Hint | None = None    # la ayuda nueva de esta ronda
+    etapa: Etapa | None = None
     pistas: list[Hint] = []     # ayudas anteriores del mismo paso que siguen activas (no se borran)
 
 
@@ -137,6 +142,39 @@ class GameOver(_Mensaje):
     type: Literal["game_over"] = "game_over"
     victory: bool
     summary: Summary
+    jugadores: dict[Literal["1", "2"], Contadores] | None = None
+
+
+class CodigoSala(_Mensaje):
+    sala: str
+    codigo: list[Picto]
+
+
+class Lobby(CodigoSala):
+    type: Literal["lobby"] = "lobby"
+    presentes: int
+
+
+class Vista(_Mensaje):
+    """Estado de la mesa y del turno al cambiar de etapa o al reconectar."""
+
+    type: Literal["vista"] = "vista"
+    seat: Seat
+    turno: Seat
+    etapa: Etapa
+    phase: Fase
+    plato: Picto | None = None
+    piezas: list[Option] = Field(default_factory=list)
+    pedido: int
+
+
+class Partner(_Mensaje):
+    """Jugada de la pareja que observa el asiento sin turno."""
+
+    type: Literal["partner"] = "partner"
+    option_id: str
+    ok: bool
+    pieza: Option | None = None
 
 
 class Error(_Mensaje):
@@ -146,6 +184,6 @@ class Error(_Mensaje):
 
 
 MensajeServidor = Annotated[
-    Joined | Round | Feedback | Confirm | RoleSwap | PhaseChange | GameOver | Error,
+    Joined | Round | Feedback | Confirm | RoleSwap | PhaseChange | GameOver | Lobby | Vista | Partner | Error,
     Field(discriminator="type"),
 ]

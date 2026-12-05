@@ -29,7 +29,7 @@ const MODOS: { id: Modo; titulo: string; detalle: string; arte: string }[] = [
   { id: 'B', titulo: 'Yo cocino', detalle: 'Junto los ingredientes y preparo el pedido', arte: 'PREPARAR' },
 ]
 
-export function PantallaInicio({ enviar }: { enviar: (m: MensajeCliente) => void }) {
+export function PantallaInicio({ enviar, onCooperativa }: { enviar: (m: MensajeCliente) => void; onCooperativa: () => void }) {
   const { modo, elegirModo } = useAjustes()
   const reducir = useReducedMotion() ?? false
 
@@ -92,7 +92,8 @@ export function PantallaInicio({ enviar }: { enviar: (m: MensajeCliente) => void
           </motion.div>
         </div>
 
-        <div role="radiogroup" aria-label="Cómo quieres jugar" className="mx-auto grid w-full max-w-2xl grid-cols-2 gap-3 sm:gap-5">
+        <div className="mx-auto grid w-full max-w-3xl grid-cols-3 gap-2 sm:gap-5">
+          <div role="radiogroup" aria-label="Cómo quieres jugar en solitario" className="contents">
           {MODOS.map((m) => {
             const activo = modo === m.id
             return (
@@ -115,6 +116,11 @@ export function PantallaInicio({ enviar }: { enviar: (m: MensajeCliente) => void
               </button>
             )
           })}
+          </div>
+          <button type="button" onClick={onCooperativa} className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-tarjeta border-[5px] border-borde/40 bg-superficie/70 px-1 py-2 shadow-suave-sm sm:min-h-32 sm:gap-2">
+            <ArteSvg id="SI" className="size-10 sm:size-16" />
+            <span className="font-titulo text-lg leading-none font-black sm:text-2xl">Con un amigo</span>
+          </button>
         </div>
 
         <button

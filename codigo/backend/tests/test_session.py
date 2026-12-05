@@ -284,3 +284,32 @@ def test_juntar_sigue_el_orden_que_da_la_ia():
 def test_no_existe_el_modo_las_dos():
     from backend.app.game.session import MODOS
     assert set(MODOS) == {"A", "B"}
+
+
+def test_cooperativo_entender_con_id3_y_contadores_separados():
+    from backend.app.game.cooperativo import PartidaCooperativa
+    from backend.app.game.protocol import Answer, Help, Tap
+    from backend.app.game.session import option_id
+
+    partida = PartidaCooperativa(AgenteReglaFija(), random.Random(11))
+    assert partida.actuar(1, Help(type="help"))[1][-1].type == "error"
+    for _ in range(12):
+        opciones = partida.juego.ronda
+        id_ = option_id(opciones["opciones"][min(opciones["correctas"])])
+        partida.actuar(0, Tap(type="tap", option_id=id_, ms=100))
+        if partida.etapa == "entender":
+            break
+    assert partida.etapa == "entender"
+    incorrecto = next(o.id for o in partida.pendiente.options if o.id != partida.plato)
+    mensajes = partida.actuar(1, Tap(type="tap", option_id=incorrecto, ms=100))
+    assert mensajes[1][-1].hint.action == "a5"
+    assert "Lleva" in mensajes[1][-1].hint.speech
+    mensajes = partida.actuar(1, Help(type="help"))
+    assert mensajes[1][-1].hint.target == partida.plato
+    partida.actuar(1, Tap(type="tap", option_id=partida.plato, ms=100))
+    assert partida.etapa == "confirmar"
+    assert partida.contadores[0].errores == 0
+    assert partida.contadores[1].errores == 1
+    partida.actuar(0, Answer(type="answer", value="NO"))
+    assert partida.etapa == "pedir"
+    assert partida.contadores[0].errores == 0
